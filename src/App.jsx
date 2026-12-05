@@ -1349,6 +1349,7 @@ function ProviderApp({ onExit, onGenerateCode, onJumpToGuest, lang, setLang }) {
   const [expenses, setExpenses] = useState([]);
   const [payments, setPayments] = useState([]);
   const [reservations, setReservations] = useState([]);
+  const [unseenInquiries, setUnseenInquiries] = useState(0);
   const [dataLoading, setDataLoading] = useState(true);
 
   const [showBranchMenu, setShowBranchMenu] = useState(false);
@@ -1579,7 +1580,7 @@ function ProviderApp({ onExit, onGenerateCode, onJumpToGuest, lang, setLang }) {
 
   useEffect(() => {
     if (tab === "team" && role === "owner") fetchTeam();
-    if (tab === "inquiries") fetchReservations();
+    if (tab === "inquiries") { fetchReservations(); setUnseenInquiries(0); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab]);
 
@@ -1651,6 +1652,20 @@ function ProviderApp({ onExit, onGenerateCode, onJumpToGuest, lang, setLang }) {
       })
       .subscribe();
 
+    // New reservation requests arrive live. Each one raises the unread count
+    // on the Inquiries menu and, if staff have allowed notifications, a
+    // browser alert.
+    const reservationsChannel = supabase
+      .channel("reservations_live")
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "reservation_requests" }, (payload) => {
+        setReservations((prev) => (prev.some((r) => r.id === payload.new.id) ? prev : [payload.new, ...prev]));
+        setUnseenInquiries((n) => n + 1);
+        if (typeof Notification !== "undefined" && Notification.permission === "granted") {
+          new Notification("New reservation request", { body: `${payload.new.name} · ${payload.new.phone}` });
+        }
+      })
+      .subscribe();
+
     return () => {
       window.removeEventListener("online", handleOnline);
       window.removeEventListener("offline", handleOffline);
@@ -1658,6 +1673,7 @@ function ProviderApp({ onExit, onGenerateCode, onJumpToGuest, lang, setLang }) {
       supabase.removeChannel(bookingsChannel);
       supabase.removeChannel(invoicesChannel);
       supabase.removeChannel(paymentsChannel);
+      supabase.removeChannel(reservationsChannel);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session]);
@@ -2214,7 +2230,7 @@ function ProviderApp({ onExit, onGenerateCode, onJumpToGuest, lang, setLang }) {
     { id: "requests", label: p("requests"), icon: Bell, badge: newRequestCount || null },
     { id: "bookings", label: p("bookings"), icon: CalendarDays },
     { id: "clients", label: p("clients"), icon: Users },
-    { id: "inquiries", label: p("inquiries"), icon: MessageSquareText },
+    { id: "inquiries", label: p("inquiries"), icon: MessageSquareText, badge: unseenInquiries || null },
     { id: "services", label: p("services"), icon: Wrench },
     { id: "tags", label: p("tags"), icon: Radio },
     { id: "finance", label: p("finance"), icon: Wallet },
@@ -2576,6 +2592,11 @@ function ProviderApp({ onExit, onGenerateCode, onJumpToGuest, lang, setLang }) {
 
           {tab === "inquiries" && (
             <div style={{ marginBottom: "16px" }}>
+              {typeof Notification !== "undefined" && Notification.permission === "default" && (
+                <button onClick={() => Notification.requestPermission()} style={{ marginBottom: "10px", fontSize: "12.5px", border: `1px solid ${C.line}`, background: C.paperRaised, color: C.ink, borderRadius: "6px", padding: "6px 11px", cursor: "pointer" }}>
+                  Turn on alerts for new requests
+                </button>
+              )}
               <ReservationRequestsPanel rows={reservations} onStatus={updateReservationStatus} />
             </div>
           )}
