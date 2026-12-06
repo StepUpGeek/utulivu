@@ -6,7 +6,7 @@ import {
   Radio, Wallet, Building2, ChevronDown, ChevronUp, Plus, X, Check, Bell, Menu, Shield,
   Bed, BedSingle, BedDouble, Sparkles, Crown, Moon, Sun,
   UtensilsCrossed, ShoppingBag, Shirt, ImageOff, Upload, Pencil, ArrowUp, Home, Phone,
-  MapPin, Mail, Clock, MessageCircle
+  MapPin, Mail, Clock, MessageCircle, Key
 } from "lucide-react";
 
 /* ---------------------------------------------------------
@@ -5305,7 +5305,8 @@ function Landing({ onGuest, lang, setLang }) {
             {dark ? <Sun size={15} /> : <Moon size={15} />}
           </button>
           <LanguageSelect lang={lang} setLang={setLang} label="Language" />
-            <button onClick={onGuest} style={{ fontSize: "13.5px", background: "none", border: "none", color: C.inkSoft, textDecoration: "underline", textUnderlineOffset: "3px", padding: "8px 4px", cursor: "pointer" }}>
+            <button onClick={onGuest} style={{ display: "flex", alignItems: "center", gap: "6px", flexShrink: 0, fontSize: "13px", background: "none", border: `1px solid ${C.line}`, color: C.ink, borderRadius: "8px", padding: "7px 11px", cursor: "pointer" }}>
+            <Key size={14} color={C.inkSoft} />
             {t.access}
           </button>
 
