@@ -1660,8 +1660,14 @@ function ProviderApp({ onExit, onGenerateCode, onJumpToGuest, lang, setLang }) {
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "reservation_requests" }, (payload) => {
         setReservations((prev) => (prev.some((r) => r.id === payload.new.id) ? prev : [payload.new, ...prev]));
         setUnseenInquiries((n) => n + 1);
-        if (typeof Notification !== "undefined" && Notification.permission === "granted") {
-          new Notification("New reservation request", { body: `${payload.new.name} · ${payload.new.phone}` });
+        if (typeof Notification !== "undefined" && Notification.permission === "granted" && navigator.serviceWorker) {
+          navigator.serviceWorker.ready.then((reg) =>
+            reg.showNotification("New reservation request", {
+              body: `${payload.new.name} · ${payload.new.phone}`,
+              icon: "/icon-192.png",
+              tag: "reservation-" + payload.new.id,
+            })
+          ).catch(() => {});
         }
       })
       .subscribe();
@@ -2297,8 +2303,13 @@ function ProviderApp({ onExit, onGenerateCode, onJumpToGuest, lang, setLang }) {
         }}>
           <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
             {isMobile && (
-              <button onClick={() => setSidebarOpen(true)} style={{ background: "none", border: `1px solid ${C.line}`, borderRadius: "7px", padding: "8px", cursor: "pointer", display: "flex" }}>
+              <button onClick={() => setSidebarOpen(true)} style={{ position: "relative", background: "none", border: `1px solid ${C.line}`, borderRadius: "7px", padding: "8px", cursor: "pointer", display: "flex" }}>
                 <Menu size={18} color={C.ink} />
+                {unseenInquiries > 0 && (
+                  <span style={{ position: "absolute", top: "-6px", right: "-6px", background: C.signal, color: "#fff", fontSize: "10px", fontWeight: 600, borderRadius: "999px", padding: "1px 5px", minWidth: "16px", textAlign: "center" }}>
+                    {unseenInquiries}
+                  </span>
+                )}
               </button>
             )}
             <h2 className="fr" style={{ margin: 0, fontSize: isMobile ? "18px" : "21px", fontWeight: 500, textTransform: "capitalize" }}>
