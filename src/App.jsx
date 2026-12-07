@@ -6,7 +6,7 @@ import {
   Radio, Wallet, Building2, ChevronDown, ChevronUp, Plus, X, Check, Bell, Menu, Shield,
   Bed, BedSingle, BedDouble, Sparkles, Crown, Moon, Sun,
   UtensilsCrossed, ShoppingBag, Shirt, ImageOff, Upload, Pencil, ArrowUp, Home, Phone,
-  MapPin, Mail, Clock, MessageCircle, Key
+  MapPin, Mail, Clock, MessageCircle, Zap, ClipboardList, Key
 } from "lucide-react";
 
 /* ---------------------------------------------------------
@@ -1330,6 +1330,264 @@ function ServiceModal({ service, branchId, onClose, onSave, onDelete }) {
   );
 }
 
+
+/* ---------------------------------------------------------
+   Accounts: bills tracker and prepaid electricity log.
+   Owner sees everything; any staff member can record meter readings.
+--------------------------------------------------------- */
+function daysBetweenISO(a, b) {
+  return Math.round((new Date(b + "T00:00:00") - new Date(a + "T00:00:00")) / 86400000);
+}
+
+function addMonthsISO(iso, months) {
+  const d = new Date(iso + "T00:00:00");
+  const day = d.getDate();
+  d.setMonth(d.getMonth() + months);
+  if (d.getDate() !== day) d.setDate(0); // 31 Jan + 1 month lands on the last day of Feb
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+const READING_INTERVAL_DAYS = 3; // readings are due every three days
+const LOW_UNITS_SHARE = 0.3; // warn when units fall to 30% of the last token loaded
+
+// Works out average daily use from consecutive readings and the tokens loaded
+// between them, then how long the remaining units should last.
+function meterEstimate(readings, tokens) {
+  const rs = [...readings].sort((a, b) => a.read_on.localeCompare(b.read_on) || (a.created_at || "").localeCompare(b.created_at || ""));
+  if (rs.length === 0) return { latest: null };
+  const latest = rs[rs.length - 1];
+  let used = 0;
+  let days = 0;
+  for (let i = Math.max(1, rs.length - 5); i < rs.length; i++) {
+    const a = rs[i - 1];
+    const b = rs[i];
+    const d = daysBetweenISO(a.read_on, b.read_on);
+    if (d <= 0) continue;
+    const loaded = tokens
+      .filter((t) => t.loaded_on && t.loaded_on > a.read_on && t.loaded_on <= b.read_on)
+      .reduce((n, t) => n + Number(t.units_kwh), 0);
+    const u = Number(a.units_remaining) + loaded - Number(b.units_remaining);
+    if (u < 0) continue; // a reading was entered wrongly; skip that interval
+    used += u;
+    days += d;
+  }
+  const avgDaily = days > 0 ? used / days : null;
+  const remaining = Number(latest.units_remaining);
+  const daysLeft = avgDaily && avgDaily > 0 ? remaining / avgDaily : null;
+  const lastLoaded = [...tokens].filter((t) => t.loaded_on).sort((a, b) => b.loaded_on.localeCompare(a.loaded_on))[0] || null;
+  const threshold = lastLoaded ? LOW_UNITS_SHARE * Number(lastLoaded.units_kwh) : null;
+  return {
+    latest, avgDaily, daysLeft, lastLoaded, threshold,
+    low: threshold != null && remaining <= threshold,
+    readingOverdue: daysBetweenISO(latest.read_on, todayStr()) >= READING_INTERVAL_DAYS,
+  };
+}
+
+function MeterReadingsPanel({ readings, onAdd }) {
+  const [date, setDate] = useState(todayStr());
+  const [units, setUnits] = useState("");
+  const [note, setNote] = useState("");
+  const [saving, setSaving] = useState(false);
+  const latest = [...readings].sort((a, b) => b.read_on.localeCompare(a.read_on))[0];
+  const overdue = !latest || daysBetweenISO(latest.read_on, todayStr()) >= READING_INTERVAL_DAYS;
+  const canSave = units !== "" && Number(units) >= 0 && !saving;
+
+  async function save(e) {
+    e.preventDefault();
+    if (!canSave) return;
+    setSaving(true);
+    const ok = await onAdd({ read_on: date, units_remaining: Number(units), note: note.trim() || null });
+    setSaving(false);
+    if (ok) { setUnits(""); setNote(""); }
+  }
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: "16px", maxWidth: "640px" }}>
+      <Panel title="Meter reading">
+        <div style={{ fontSize: "13.5px", marginBottom: "14px", color: overdue ? C.red : C.inkSoft }}>
+          {latest
+            ? `Last reading: ${latest.units_remaining} kWh on ${latest.read_on}. ${overdue ? "A new reading is due." : "Next reading due within " + READING_INTERVAL_DAYS + " days."}`
+            : "No readings yet. Please record the first one."}
+        </div>
+        <form onSubmit={save} noValidate>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
+            <div>
+              <label style={labelStyle}>Date</label>
+              <input type="date" style={inputStyle} value={date} max={todayStr()} onChange={(e) => setDate(e.target.value)} />
+            </div>
+            <div>
+              <label style={labelStyle}>Units remaining (kWh) *</label>
+              <input type="number" inputMode="decimal" min="0" step="0.01" style={inputStyle} value={units} onChange={(e) => setUnits(e.target.value)} placeholder="e.g. 84.5" />
+            </div>
+            <div style={{ gridColumn: "1 / -1" }}>
+              <label style={labelStyle}>Note (optional)</label>
+              <input style={inputStyle} value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. after loading new token" />
+            </div>
+          </div>
+          <button type="submit" disabled={!canSave} style={{ marginTop: "14px", background: canSave ? C.ink : C.line, color: canSave ? "#fff" : C.inkSoft, border: "none", borderRadius: "8px", padding: "11px 20px", fontSize: "14px", cursor: canSave ? "pointer" : "default" }}>
+            {saving ? "Saving…" : "Save reading"}
+          </button>
+        </form>
+      </Panel>
+
+      <Panel title="Recent readings">
+        {readings.length === 0 && <p style={{ margin: 0, fontSize: "13.5px", color: C.inkSoft }}>Nothing recorded yet.</p>}
+        {[...readings].sort((a, b) => b.read_on.localeCompare(a.read_on)).slice(0, 12).map((r) => (
+          <div key={r.id} style={{ display: "flex", justifyContent: "space-between", padding: "8px 0", borderBottom: `1px solid ${C.line}`, fontSize: "13.5px" }}>
+            <span>{r.read_on}{r.note ? ` · ${r.note}` : ""}</span>
+            <strong>{Number(r.units_remaining)} kWh</strong>
+          </div>
+        ))}
+      </Panel>
+    </div>
+  );
+}
+
+function AccountsPanel({ bills, tokens, readings, onAddBill, onPayBill, onDeleteBill, onAddToken, onLoadToken, onAddReading }) {
+  const today = todayStr();
+  const est = meterEstimate(readings, tokens);
+  const overdue = bills.filter((b) => b.status === "upcoming" && b.due_date < today);
+  const dueSoon = bills.filter((b) => b.status === "upcoming" && b.due_date >= today && daysBetweenISO(today, b.due_date) <= 7);
+  const alerts = [
+    ...overdue.map((b) => ({ text: `${b.name} was due on ${b.due_date}`, tone: "red" })),
+    ...dueSoon.map((b) => ({ text: `${b.name} is due on ${b.due_date}`, tone: "amber" })),
+    ...(est.low ? [{ text: `Electricity is low: ${est.latest.units_remaining} kWh left. Time to buy a token.`, tone: "red" }] : []),
+    ...(est.latest && est.readingOverdue ? [{ text: "A meter reading is overdue.", tone: "amber" }] : []),
+    ...(!est.latest ? [{ text: "No meter reading has been recorded yet.", tone: "amber" }] : []),
+  ];
+
+  // Bill form
+  const [bill, setBill] = useState({ name: "", authority: "", amount: "", due: "", recurrence: "monthly" });
+  const canBill = bill.name.trim().length >= 2 && bill.due;
+  async function saveBill(e) {
+    e.preventDefault();
+    if (!canBill) return;
+    const ok = await onAddBill({
+      name: bill.name.trim(), authority: bill.authority.trim() || null,
+      amount: bill.amount === "" ? null : Number(bill.amount), due_date: bill.due, recurrence: bill.recurrence,
+    });
+    if (ok) setBill({ name: "", authority: "", amount: "", due: "", recurrence: "monthly" });
+  }
+
+  // Token form
+  const [tok, setTok] = useState({ bought: todayStr(), amount: "", units: "", number: "", note: "" });
+  const canTok = Number(tok.amount) > 0 && Number(tok.units) > 0;
+  async function saveToken(e) {
+    e.preventDefault();
+    if (!canTok) return;
+    const ok = await onAddToken({
+      bought_on: tok.bought, amount_tsh: Number(tok.amount), units_kwh: Number(tok.units),
+      token_number: tok.number.trim() || null, note: tok.note.trim() || null,
+    });
+    if (ok) setTok({ bought: todayStr(), amount: "", units: "", number: "", note: "" });
+  }
+
+  const row = { display: "flex", justifyContent: "space-between", gap: "12px", padding: "9px 0", borderBottom: `1px solid ${C.line}`, fontSize: "13.5px", flexWrap: "wrap" };
+  const small = { fontSize: "12px", color: C.inkSoft };
+  const btn = (bg, fg) => ({ fontSize: "12.5px", border: "none", background: bg, color: fg, borderRadius: "6px", padding: "6px 11px", cursor: "pointer" });
+  const sortedBills = [...bills].sort((a, b) => (a.status === b.status ? a.due_date.localeCompare(b.due_date) : a.status === "upcoming" ? -1 : 1));
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+      <Panel title="Needs attention">
+        {alerts.length === 0 && <p style={{ margin: 0, fontSize: "13.5px", color: C.inkSoft }}>Nothing needs attention right now.</p>}
+        {alerts.map((a, i) => (
+          <div key={i} style={{ padding: "8px 12px", marginBottom: "6px", borderRadius: "7px", fontSize: "13.5px", background: a.tone === "red" ? "#F6E3E3" : "#F7EFD9", color: a.tone === "red" ? "#8A2F2F" : "#6B5214" }}>{a.text}</div>
+        ))}
+      </Panel>
+
+      <Panel title="Electricity (prepaid)">
+        {est.latest ? (
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: "12px", marginBottom: "18px" }}>
+            {[
+              ["Units remaining", `${Number(est.latest.units_remaining)} kWh`, `read on ${est.latest.read_on}`],
+              ["Average use", est.avgDaily != null ? `${est.avgDaily.toFixed(1)} kWh/day` : "needs 2 readings", ""],
+              ["Should last", est.daysLeft != null ? `${Math.floor(est.daysLeft)} days` : "not enough data", est.daysLeft != null ? `until about ${addDaysISO(today, Math.floor(est.daysLeft))}` : ""],
+              ["Warning level", est.threshold != null ? `${est.threshold.toFixed(1)} kWh` : "set after first token", "30% of last token"],
+            ].map(([label, value, sub]) => (
+              <div key={label} style={{ border: `1px solid ${C.line}`, borderRadius: "9px", padding: "12px" }}>
+                <div style={small}>{label}</div>
+                <div className="fr" style={{ fontSize: "20px", marginTop: "2px" }}>{value}</div>
+                {sub && <div style={small}>{sub}</div>}
+              </div>
+            ))}
+          </div>
+        ) : <p style={{ fontSize: "13.5px", color: C.inkSoft, marginTop: 0 }}>Record a meter reading below to see estimates.</p>}
+
+        <h4 style={{ margin: "0 0 10px", fontSize: "14px" }}>Record a token you bought</h4>
+        <form onSubmit={saveToken} noValidate style={{ marginBottom: "18px" }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: "12px" }}>
+            <div><label style={labelStyle}>Bought on</label><input type="date" style={inputStyle} value={tok.bought} max={todayStr()} onChange={(e) => setTok({ ...tok, bought: e.target.value })} /></div>
+            <div><label style={labelStyle}>Amount paid (TSh) *</label><input type="number" min="0" style={inputStyle} value={tok.amount} onChange={(e) => setTok({ ...tok, amount: e.target.value })} /></div>
+            <div><label style={labelStyle}>Units bought (kWh) *</label><input type="number" min="0" step="0.01" style={inputStyle} value={tok.units} onChange={(e) => setTok({ ...tok, units: e.target.value })} /></div>
+            <div><label style={labelStyle}>Token number (owner only)</label><input style={inputStyle} value={tok.number} onChange={(e) => setTok({ ...tok, number: e.target.value })} /></div>
+          </div>
+          <button type="submit" disabled={!canTok} style={{ marginTop: "12px", ...btn(canTok ? C.ink : C.line, canTok ? "#fff" : C.inkSoft), padding: "9px 16px", fontSize: "13.5px" }}>Record token</button>
+        </form>
+
+        {tokens.length === 0 && <p style={{ ...small, margin: 0 }}>No tokens recorded yet.</p>}
+        {tokens.slice(0, 10).map((t) => (
+          <div key={t.id} style={row}>
+            <div>
+              <div>{t.bought_on} · {Number(t.units_kwh)} kWh · {money(Number(t.amount_tsh))}</div>
+              <div style={small}>TSh {(Number(t.amount_tsh) / Number(t.units_kwh)).toFixed(0)} per kWh{t.token_number ? ` · token ${t.token_number}` : ""}</div>
+            </div>
+            {t.loaded_on
+              ? <span style={{ ...small, alignSelf: "center" }}>Loaded {t.loaded_on}</span>
+              : <button onClick={() => onLoadToken(t.id)} style={btn(C.signal, "#fff")}>Mark as loaded today</button>}
+          </div>
+        ))}
+      </Panel>
+
+      <MeterReadingsPanel readings={readings} onAdd={onAddReading} />
+
+      <Panel title="Bills">
+        <form onSubmit={saveBill} noValidate style={{ marginBottom: "18px" }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: "12px" }}>
+            <div><label style={labelStyle}>Bill *</label>
+              <input style={inputStyle} list="bill-names" value={bill.name} onChange={(e) => setBill({ ...bill, name: e.target.value })} placeholder="Water, Hotel levy…" />
+              <datalist id="bill-names"><option value="Water" /><option value="Hotel levy" /></datalist></div>
+            <div><label style={labelStyle}>Paid to</label><input style={inputStyle} value={bill.authority} onChange={(e) => setBill({ ...bill, authority: e.target.value })} /></div>
+            <div><label style={labelStyle}>Amount (TSh)</label><input type="number" min="0" style={inputStyle} value={bill.amount} onChange={(e) => setBill({ ...bill, amount: e.target.value })} /></div>
+            <div><label style={labelStyle}>Due date *</label><input type="date" style={inputStyle} value={bill.due} onChange={(e) => setBill({ ...bill, due: e.target.value })} /></div>
+            <div><label style={labelStyle}>Repeats</label>
+              <select style={inputStyle} value={bill.recurrence} onChange={(e) => setBill({ ...bill, recurrence: e.target.value })}>
+                <option value="monthly">Every month</option><option value="once">Once</option>
+              </select></div>
+          </div>
+          <button type="submit" disabled={!canBill} style={{ marginTop: "12px", ...btn(canBill ? C.ink : C.line, canBill ? "#fff" : C.inkSoft), padding: "9px 16px", fontSize: "13.5px" }}>Add bill</button>
+        </form>
+
+        {bills.length === 0 && <p style={{ ...small, margin: 0 }}>No bills added yet.</p>}
+        {sortedBills.map((b) => {
+          const isOverdue = b.status === "upcoming" && b.due_date < today;
+          return (
+            <div key={b.id} style={row}>
+              <div>
+                <div style={{ fontWeight: 500 }}>{b.name}{b.authority ? ` · ${b.authority}` : ""}</div>
+                <div style={small}>
+                  Due {b.due_date}{b.amount != null ? ` · ${money(Number(b.amount))}` : ""}{b.recurrence === "monthly" ? " · monthly" : ""}
+                  {b.status === "paid" && b.paid_on ? ` · paid ${b.paid_on}` : ""}
+                </div>
+              </div>
+              <div style={{ display: "flex", gap: "6px", alignItems: "center" }}>
+                {b.status === "paid"
+                  ? <Pill tone="confirmed">paid</Pill>
+                  : <>
+                      {isOverdue && <span style={{ ...small, color: C.red, fontWeight: 600 }}>overdue</span>}
+                      <button onClick={() => onPayBill(b)} style={btn(C.ink, "#fff")}>Mark as paid</button>
+                    </>}
+                <button onClick={() => onDeleteBill(b)} style={{ ...btn("none", C.inkSoft), border: `1px solid ${C.line}` }}>Delete</button>
+              </div>
+            </div>
+          );
+        })}
+      </Panel>
+    </div>
+  );
+}
+
 function ProviderApp({ onExit, onGenerateCode, onJumpToGuest, lang, setLang }) {
   const p = tr(P, lang);
   const [session, setSession] = useState(undefined); // undefined = checking, null = signed out
@@ -1350,6 +1608,9 @@ function ProviderApp({ onExit, onGenerateCode, onJumpToGuest, lang, setLang }) {
   const [payments, setPayments] = useState([]);
   const [reservations, setReservations] = useState([]);
   const [unseenInquiries, setUnseenInquiries] = useState(0);
+  const [bills, setBills] = useState([]);
+  const [tokens, setTokens] = useState([]);
+  const [readings, setReadings] = useState([]);
   const [dataLoading, setDataLoading] = useState(true);
 
   const [showBranchMenu, setShowBranchMenu] = useState(false);
@@ -1581,8 +1842,15 @@ function ProviderApp({ onExit, onGenerateCode, onJumpToGuest, lang, setLang }) {
   useEffect(() => {
     if (tab === "team" && role === "owner") fetchTeam();
     if (tab === "inquiries") { fetchReservations(); setUnseenInquiries(0); }
+    if (tab === "accounts" && role === "owner") fetchAccountsData();
+    if (tab === "accounts" || tab === "meter") fetchReadings();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab]);
+
+  useEffect(() => {
+    if (role === "owner") { fetchAccountsData(); fetchReadings(); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [role]);
 
   useEffect(() => {
     if (!session) return;
@@ -1912,6 +2180,69 @@ function ProviderApp({ onExit, onGenerateCode, onJumpToGuest, lang, setLang }) {
     if (error) alert("Couldn't update that request: " + error.message);
   }
 
+  async function fetchAccountsData() {
+    const [b, t] = await Promise.all([
+      supabase.from("bills").select("*").order("due_date", { ascending: true }),
+      supabase.from("electricity_tokens").select("*").order("bought_on", { ascending: false }),
+    ]);
+    if (b.data) setBills(b.data);
+    if (t.data) setTokens(t.data);
+  }
+
+  async function fetchReadings() {
+    const { data } = await supabase.from("meter_readings").select("*").order("read_on", { ascending: false }).limit(60);
+    if (data) setReadings(data);
+  }
+
+  async function addReading(fields) {
+    const { data, error } = await supabase.from("meter_readings").insert({ branch_id: branchId, ...fields }).select().single();
+    if (error) { alert("Couldn't save the reading: " + error.message); return false; }
+    setReadings((prev) => [data, ...prev]);
+    return true;
+  }
+
+  async function addToken(fields) {
+    const { data, error } = await supabase.from("electricity_tokens").insert({ branch_id: branchId, ...fields }).select().single();
+    if (error) { alert("Couldn't save the token: " + error.message); return false; }
+    setTokens((prev) => [data, ...prev]);
+    return true;
+  }
+
+  async function loadToken(id) {
+    const { data, error } = await supabase.from("electricity_tokens").update({ loaded_on: todayStr() }).eq("id", id).select().single();
+    if (error) { alert("Couldn't update the token: " + error.message); return; }
+    setTokens((prev) => prev.map((t) => (t.id === id ? data : t)));
+  }
+
+  async function addBill(fields) {
+    const { data, error } = await supabase.from("bills").insert({ branch_id: branchId, ...fields }).select().single();
+    if (error) { alert("Couldn't save the bill: " + error.message); return false; }
+    setBills((prev) => [...prev, data]);
+    return true;
+  }
+
+  // Paying a monthly bill schedules next month's, so the tracker never runs out.
+  async function payBill(bill) {
+    const { data, error } = await supabase.from("bills").update({ status: "paid", paid_on: todayStr() }).eq("id", bill.id).select().single();
+    if (error) { alert("Couldn't update the bill: " + error.message); return; }
+    setBills((prev) => prev.map((b) => (b.id === bill.id ? data : b)));
+    if (bill.recurrence === "monthly") {
+      const next = {
+        branch_id: branchId, name: bill.name, authority: bill.authority, amount: bill.amount,
+        due_date: addMonthsISO(bill.due_date, 1), recurrence: "monthly",
+      };
+      const res = await supabase.from("bills").insert(next).select().single();
+      if (!res.error) setBills((prev) => [...prev, res.data]);
+    }
+  }
+
+  async function deleteBill(bill) {
+    if (!window.confirm(`Delete "${bill.name}" due ${bill.due_date}?`)) return;
+    const { error } = await supabase.from("bills").delete().eq("id", bill.id);
+    if (error) { alert("Couldn't delete the bill: " + error.message); return; }
+    setBills((prev) => prev.filter((b) => b.id !== bill.id));
+  }
+
   async function fetchTeam() {
     setTeamLoading(true);
     const { data } = await supabase.from("profiles").select("*").order("email");
@@ -2231,6 +2562,14 @@ function ProviderApp({ onExit, onGenerateCode, onJumpToGuest, lang, setLang }) {
     ? requests
     : requests.filter((r) => new Date(r.created_at) >= todayStart);
 
+  const accountAlertCount = role === "owner"
+    ? (() => {
+        const est = meterEstimate(readings, tokens);
+        const t = todayStr();
+        return bills.filter((b) => b.status === "upcoming" && (b.due_date < t || daysBetweenISO(t, b.due_date) <= 7)).length
+          + (est.low ? 1 : 0) + (est.latest && est.readingOverdue ? 1 : 0);
+      })()
+    : 0;
   const NAV = [
     { id: "dashboard", label: p("dashboard"), icon: LayoutGrid },
     { id: "requests", label: p("requests"), icon: Bell, badge: newRequestCount || null },
@@ -2240,6 +2579,8 @@ function ProviderApp({ onExit, onGenerateCode, onJumpToGuest, lang, setLang }) {
     { id: "services", label: p("services"), icon: Wrench },
     { id: "tags", label: p("tags"), icon: Radio },
     { id: "finance", label: p("finance"), icon: Wallet },
+    { id: "meter", label: p("meter"), icon: Zap },
+    ...(role === "owner" ? [{ id: "accounts", label: p("accounts"), icon: ClipboardList, badge: accountAlertCount || null }] : []),
     ...(role === "owner" ? [{ id: "team", label: p("team"), icon: Shield }] : []),
   ];
 
@@ -2873,6 +3214,14 @@ function ProviderApp({ onExit, onGenerateCode, onJumpToGuest, lang, setLang }) {
             </div>
           )}
 
+          {tab === "meter" && <MeterReadingsPanel readings={readings} onAdd={addReading} />}
+          {tab === "accounts" && role === "owner" && (
+            <AccountsPanel
+              bills={bills} tokens={tokens} readings={readings}
+              onAddBill={addBill} onPayBill={payBill} onDeleteBill={deleteBill}
+              onAddToken={addToken} onLoadToken={loadToken} onAddReading={addReading}
+            />
+          )}
           {tab === "team" && role === "owner" && (
             <Panel title="Team">
               <p style={{ fontSize: "13.5px", color: C.inkSoft, marginTop: 0, marginBottom: "18px" }}>
@@ -5045,7 +5394,7 @@ const P = {
     client: "Client", room: "Room", servicesCol: "Services", duration: "Duration", status: "Status",
     payment: "Payment", guestAccess: "Guest access", activeToday: "Active bookings today",
     roomsAvailable: "Rooms available", revenueToday: "Revenue today", outstandingToday: "Outstanding today",
-    today: "Today", language: "Language",
+    today: "Today", language: "Language", accounts: "Accounts", meter: "Meter readings",
     new: "New", quoted: "Quoted", confirmed: "Confirmed", completed: "Completed",
     backArrow: "← back", advanceArrow: "advance →", convertBooking: "Convert to booking",
     guestRequests: "Guest requests",
@@ -5062,7 +5411,7 @@ const P = {
     client: "Mteja", room: "Chumba", servicesCol: "Huduma", duration: "Muda", status: "Hali",
     payment: "Malipo", guestAccess: "Ufikiaji wa mgeni", activeToday: "Nafasi zilizo hai leo",
     roomsAvailable: "Vyumba vilivyo wazi", revenueToday: "Mapato ya leo", outstandingToday: "Deni la leo",
-    today: "Leo", language: "Lugha",
+    today: "Leo", language: "Lugha", accounts: "Hesabu", meter: "Usomaji wa mita",
     new: "Mpya", quoted: "Imenukuliwa", confirmed: "Imethibitishwa", completed: "Imekamilika",
     backArrow: "← rudi", advanceArrow: "songa mbele →", convertBooking: "Badilisha kuwa nafasi",
     guestRequests: "Maombi ya wageni",
