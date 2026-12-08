@@ -1444,7 +1444,7 @@ function MeterReadingsPanel({ readings, onAdd }) {
   );
 }
 
-function AccountsPanel({ bills, tokens, readings, onAddBill, onPayBill, onDeleteBill, onAddToken, onLoadToken, onAddReading }) {
+function AccountsPanel({ bills, tokens, readings, onAddBill, onPayBill, onDeleteBill, onAddToken, onLoadToken, onAddReading, onAttachReceipt, onViewReceipt }) {
   const today = todayStr();
   const est = meterEstimate(readings, tokens);
   const overdue = bills.filter((b) => b.status === "upcoming" && b.due_date < today);
@@ -1459,15 +1459,17 @@ function AccountsPanel({ bills, tokens, readings, onAddBill, onPayBill, onDelete
 
   // Bill form
   const [bill, setBill] = useState({ name: "", authority: "", amount: "", due: "", recurrence: "monthly" });
+  const [billFile, setBillFile] = useState(null);
+  const [fileKey, setFileKey] = useState(0);
   const canBill = bill.name.trim().length >= 2 && bill.due;
   async function saveBill(e) {
     e.preventDefault();
     if (!canBill) return;
     const ok = await onAddBill({
       name: bill.name.trim(), authority: bill.authority.trim() || null,
-      amount: bill.amount === "" ? null : Number(bill.amount), due_date: bill.due, recurrence: bill.recurrence,
+      amount: bill.amount === "" ? null : Number(bill.amount), due_date: bill.due, recurrence: bill.recurrence, file: billFile,
     });
-    if (ok) setBill({ name: "", authority: "", amount: "", due: "", recurrence: "monthly" });
+    if (ok) { setBill({ name: "", authority: "", amount: "", due: "", recurrence: "monthly" }); setBillFile(null); setFileKey((k) => k + 1); }
   }
 
   // Token form
@@ -1555,6 +1557,8 @@ function AccountsPanel({ bills, tokens, readings, onAddBill, onPayBill, onDelete
               <select style={inputStyle} value={bill.recurrence} onChange={(e) => setBill({ ...bill, recurrence: e.target.value })}>
                 <option value="monthly">Every month</option><option value="once">Once</option>
               </select></div>
+            <div><label style={labelStyle}>Receipt photo or PDF</label>
+              <input key={fileKey} type="file" accept="image/*,application/pdf" style={{ ...inputStyle, padding: "7px 8px", fontSize: "13px" }} onChange={(e) => setBillFile(e.target.files?.[0] || null)} /></div>
           </div>
           <button type="submit" disabled={!canBill} style={{ marginTop: "12px", ...btn(canBill ? C.ink : C.line, canBill ? "#fff" : C.inkSoft), padding: "9px 16px", fontSize: "13.5px" }}>Add bill</button>
         </form>
@@ -1578,6 +1582,13 @@ function AccountsPanel({ bills, tokens, readings, onAddBill, onPayBill, onDelete
                       {isOverdue && <span style={{ ...small, color: C.red, fontWeight: 600 }}>overdue</span>}
                       <button onClick={() => onPayBill(b)} style={btn(C.ink, "#fff")}>Mark as paid</button>
                     </>}
+                {b.receipt_path
+                  ? <button onClick={() => onViewReceipt(b)} style={{ ...btn("none", C.ink), border: `1px solid ${C.line}` }}>View receipt</button>
+                  : <label style={{ ...btn("none", C.inkSoft), border: `1px solid ${C.line}`, display: "inline-block" }}>
+                      Add receipt
+                      <input type="file" accept="image/*,application/pdf" style={{ display: "none" }}
+                        onChange={(e) => { const f = e.target.files?.[0]; if (f) onAttachReceipt(b, f); e.target.value = ""; }} />
+                    </label>}
                 <button onClick={() => onDeleteBill(b)} style={{ ...btn("none", C.inkSoft), border: `1px solid ${C.line}` }}>Delete</button>
               </div>
             </div>
@@ -2214,11 +2225,42 @@ function ProviderApp({ onExit, onGenerateCode, onJumpToGuest, lang, setLang }) {
     setTokens((prev) => prev.map((t) => (t.id === id ? data : t)));
   }
 
+  // Receipts are stored in a private bucket; only the owner can upload or open them.
+  async function uploadReceipt(file, billId) {
+    if (file.size > 8 * 1024 * 1024) { alert("That file is larger than 8 MB. Please choose a smaller photo or PDF."); return null; }
+    const ext = ((file.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 5)) || "jpg";
+    const path = `${branchId}/${billId}-${Date.now()}.${ext}`;
+    const { error } = await supabase.storage.from("bill-receipts").upload(path, file, { contentType: file.type || undefined, upsert: false });
+    if (error) { alert("Couldn't upload the receipt: " + error.message); return null; }
+    return path;
+  }
+
   async function addBill(fields) {
-    const { data, error } = await supabase.from("bills").insert({ branch_id: branchId, ...fields }).select().single();
+    const { file, ...rest } = fields;
+    const id = newId();
+    let receipt_path = null;
+    if (file) {
+      receipt_path = await uploadReceipt(file, id);
+      if (!receipt_path) return false;
+    }
+    const { data, error } = await supabase.from("bills").insert({ id, branch_id: branchId, ...rest, receipt_path }).select().single();
     if (error) { alert("Couldn't save the bill: " + error.message); return false; }
     setBills((prev) => [...prev, data]);
     return true;
+  }
+
+  async function attachReceipt(bill, file) {
+    const path = await uploadReceipt(file, bill.id);
+    if (!path) return;
+    const { data, error } = await supabase.from("bills").update({ receipt_path: path }).eq("id", bill.id).select().single();
+    if (error) { alert("Couldn't attach the receipt: " + error.message); return; }
+    setBills((prev) => prev.map((b) => (b.id === bill.id ? data : b)));
+  }
+
+  async function viewReceipt(bill) {
+    const { data, error } = await supabase.storage.from("bill-receipts").createSignedUrl(bill.receipt_path, 300);
+    if (error) { alert("Couldn't open the receipt: " + error.message); return; }
+    window.open(data.signedUrl, "_blank", "noopener");
   }
 
   // Paying a monthly bill schedules next month's, so the tracker never runs out.
@@ -2241,6 +2283,7 @@ function ProviderApp({ onExit, onGenerateCode, onJumpToGuest, lang, setLang }) {
     const { error } = await supabase.from("bills").delete().eq("id", bill.id);
     if (error) { alert("Couldn't delete the bill: " + error.message); return; }
     setBills((prev) => prev.filter((b) => b.id !== bill.id));
+    if (bill.receipt_path) supabase.storage.from("bill-receipts").remove([bill.receipt_path]);
   }
 
   async function fetchTeam() {
@@ -3220,6 +3263,7 @@ function ProviderApp({ onExit, onGenerateCode, onJumpToGuest, lang, setLang }) {
               bills={bills} tokens={tokens} readings={readings}
               onAddBill={addBill} onPayBill={payBill} onDeleteBill={deleteBill}
               onAddToken={addToken} onLoadToken={loadToken} onAddReading={addReading}
+              onAttachReceipt={attachReceipt} onViewReceipt={viewReceipt}
             />
           )}
           {tab === "team" && role === "owner" && (
