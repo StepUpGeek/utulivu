@@ -97,6 +97,8 @@ const FONTS = (
       color: var(--ink) !important; border-color: var(--line) !important; background: transparent !important;
     }
     .resv ::placeholder { color: var(--muted) !important; opacity: 1; }
+    .sign-short { display: none; }
+    @media (max-width: 480px) { .sign-long { display: none; } .sign-short { display: inline; } }
     .expander { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows 0.5s cubic-bezier(0.2, 0.7, 0.2, 1), opacity 0.4s ease; }
     .expander.open { grid-template-rows: 1fr; opacity: 1; }
     .expander > div { overflow: hidden; min-height: 0; }
@@ -5355,7 +5357,7 @@ const T = {
       { title: "Reserve and follow", text: "Reserve your room and follow your stay." },
       { title: "Reach our team", text: "Reach our team, all from your phone." },
     ],
-    reserve: "Book a room", access: "Guest sign-in",
+    reserve: "Book a room", access: "Guest sign-in", signIn: "Sign in",
     getInTouch: "Get in touch", address: "Address", openMaps: "Open in Google Maps →",
     whatsapp: "Message on WhatsApp", call: "Call",
     formTitle: "Tell us your dates", formIntro: "Share your dates and we'll call you to confirm.",
@@ -5373,7 +5375,7 @@ const T = {
       { title: "Weka nafasi na ufuatilie", text: "Weka nafasi ya chumba chako na ufuatilie ukaaji wako." },
       { title: "Fikia timu yetu", text: "Wasiliana na timu yetu, kwa simu yako pekee." },
     ],
-    reserve: "Weka nafasi ya chumba", access: "Ingia kama mgeni",
+    reserve: "Weka nafasi ya chumba", access: "Ingia kama mgeni", signIn: "Ingia",
     getInTouch: "Wasiliana nasi", address: "Anwani", openMaps: "Fungua Ramani za Google →",
     whatsapp: "Tuma ujumbe WhatsApp", call: "Piga simu",
     formTitle: "Tuambie tarehe zako", formIntro: "Tuambie tarehe zako, nasi tutakupigia simu kuthibitisha.",
@@ -5697,10 +5699,11 @@ function Landing({ onGuest, lang, setLang }) {
           >
             {dark ? <Sun size={15} /> : <Moon size={15} />}
           </button>
-          <LanguageSelect lang={lang} setLang={setLang} label="Language" />
-            <button onClick={onGuest} style={{ display: "flex", alignItems: "center", gap: "6px", flexShrink: 0, fontSize: "13px", background: "none", border: `1px solid ${C.line}`, color: C.ink, borderRadius: "8px", padding: "7px 11px", cursor: "pointer" }}>
+          <LanguageSelect lang={lang} setLang={setLang} label="Language" style={{ height: "34px", boxSizing: "border-box", fontSize: "13px", borderRadius: "8px", padding: "0 8px" }} />
+          <button onClick={onGuest} aria-label={t.access} style={{ display: "flex", alignItems: "center", gap: "6px", flexShrink: 0, height: "34px", boxSizing: "border-box", fontSize: "13px", background: C.paperRaised, border: `1px solid ${C.line}`, color: C.ink, borderRadius: "8px", padding: "0 11px", cursor: "pointer" }}>
             <Key size={14} color={C.inkSoft} />
-            {t.access}
+            <span className="sign-long">{t.access}</span>
+            <span className="sign-short">{t.signIn}</span>
           </button>
 
         </div>
