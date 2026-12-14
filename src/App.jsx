@@ -823,12 +823,7 @@ function Login({ onSignIn, onBack }) {
         width: "min(360px, 92vw)", background: C.paperRaised, border: `1px solid ${C.line}`,
         borderRadius: "14px", padding: "36px 32px"
       }}>
-        <div style={{
-          width: "40px", height: "40px", borderRadius: "9px", background: C.ink,
-          display: "flex", alignItems: "center", justifyContent: "center", marginBottom: "22px"
-        }}>
-          <Radio size={19} color={C.signal} strokeWidth={2.2} />
-        </div>
+        <img src="/matondo-logo.svg" alt="Matondo Guest House" width="40" height="40" style={{ borderRadius: "9px", display: "block", marginBottom: "22px" }} />
         <h1 className="fr" style={{ margin: "0 0 6px", fontSize: "26px", fontWeight: 500, color: C.ink }}>
           Matondo Guest House
         </h1>
@@ -1601,6 +1596,154 @@ function AccountsPanel({ bills, tokens, readings, onAddBill, onPayBill, onDelete
   );
 }
 
+
+/* ---------------------------------------------------------
+   Notes and messages. Private notes are only ever visible to their
+   author. Messages go between any two team members.
+--------------------------------------------------------- */
+function NoteComposer({ team, p, onClose, onSave }) {
+  const [body, setBody] = useState("");
+  const [tag, setTag] = useState("idea");
+  const [remindOn, setRemindOn] = useState(todayStr());
+  const [to, setTo] = useState("");
+  const [saving, setSaving] = useState(false);
+  const canSave = body.trim().length > 0 && (tag !== "reminder" || remindOn) && !saving;
+
+  async function submit(e) {
+    e.preventDefault();
+    if (!canSave) return;
+    setSaving(true);
+    const ok = await onSave({
+      body: body.trim().slice(0, 2000),
+      tag,
+      remind_on: tag === "reminder" ? remindOn : null,
+    }, to || null);
+    setSaving(false);
+    if (ok) setBody("");
+  }
+
+  return (
+    <div onClick={onClose} style={{ position: "fixed", inset: 0, background: "rgba(22,35,59,0.35)", zIndex: 20, display: "flex", alignItems: "flex-end", justifyContent: "center", padding: "0 0 0 0" }}>
+      <form onClick={(e) => e.stopPropagation()} onSubmit={submit} noValidate
+        style={{ background: C.paperRaised, width: "min(560px, 100%)", borderRadius: "14px 14px 0 0", padding: "18px", boxShadow: "0 -8px 30px rgba(22,35,59,0.2)" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "10px" }}>
+          <strong style={{ fontSize: "14px" }}>{p("newNote")}</strong>
+          <button type="button" onClick={onClose} aria-label="Close" style={{ background: "none", border: "none", cursor: "pointer", color: C.inkSoft, fontSize: "18px" }}>×</button>
+        </div>
+        <textarea autoFocus rows={3} value={body} onChange={(e) => setBody(e.target.value)} placeholder="…"
+          style={{ width: "100%", boxSizing: "border-box", padding: "10px 12px", borderRadius: "8px", border: `1px solid ${C.line}`, fontSize: "16px", fontFamily: "inherit", resize: "vertical", background: "transparent", color: C.ink }} />
+        <div style={{ display: "flex", gap: "8px", marginTop: "10px", flexWrap: "wrap" }}>
+          <select value={tag} onChange={(e) => setTag(e.target.value)} style={{ ...inputStyle, width: "auto", padding: "8px 10px" }}>
+            <option value="idea">{p("tagIdea")}</option>
+            <option value="task">{p("tagTask")}</option>
+            <option value="reminder">{p("tagReminder")}</option>
+          </select>
+          {tag === "reminder" && (
+            <input type="date" value={remindOn} onChange={(e) => setRemindOn(e.target.value)} style={{ ...inputStyle, width: "auto", padding: "8px 10px" }} aria-label={p("remindOn")} />
+          )}
+          <select value={to} onChange={(e) => setTo(e.target.value)} style={{ ...inputStyle, width: "auto", padding: "8px 10px", flex: 1, minWidth: "160px" }}>
+            <option value="">{p("justMe")}</option>
+            {team.map((m) => <option key={m.id} value={m.id}>{p("sendTo")}: {m.label}</option>)}
+          </select>
+        </div>
+        <button type="submit" disabled={!canSave} style={{ marginTop: "12px", width: "100%", background: canSave ? C.ink : C.line, color: canSave ? "#fff" : C.inkSoft, border: "none", borderRadius: "8px", padding: "12px", fontSize: "14.5px", cursor: canSave ? "pointer" : "default" }}>
+          {saving ? "…" : (to ? p("sendNote") : p("saveNote"))}
+        </button>
+      </form>
+    </div>
+  );
+}
+
+function NotesPanel({ notes, messages, team, meId, p, onToggleDone, onDelete, onOpenMessage, onSaveName, onNew }) {
+  const [view, setView] = useState("mine");
+  const [name, setName] = useState("");
+  const names = Object.fromEntries(team.map((m) => [m.id, m.label]));
+  const mine = team.find((m) => m.id === meId);
+  const inbox = messages.filter((m) => m.to_id === meId);
+  const sent = messages.filter((m) => m.from_id === meId);
+  const today = todayStr();
+  const statusLabel = { sent: "", received: p("received"), read: p("read") };
+  const tabBtn = (id, label, badge) => (
+    <button onClick={() => setView(id)} style={{ fontSize: "13px", border: `1px solid ${C.line}`, background: view === id ? C.ink : "none", color: view === id ? "#fff" : C.inkSoft, borderRadius: "999px", padding: "6px 13px", cursor: "pointer", marginRight: "6px" }}>
+      {label}{badge ? ` (${badge})` : ""}
+    </button>
+  );
+  const row = { padding: "12px 0", borderBottom: `1px solid ${C.line}` };
+  const small = { fontSize: "12px", color: C.inkSoft };
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: "14px", maxWidth: "720px" }}>
+      <Panel title={p("notes")}>
+        <div style={{ display: "flex", gap: "8px", alignItems: "flex-end", flexWrap: "wrap", marginBottom: "14px" }}>
+          <div style={{ flex: 1, minWidth: "200px" }}>
+            <label style={labelStyle}>{p("yourName")}</label>
+            <input style={inputStyle} value={name || mine?.label || ""} onChange={(e) => setName(e.target.value)} />
+          </div>
+          <button onClick={async () => { if (await onSaveName(name.trim())) setName(""); }} style={{ fontSize: "13px", border: "none", background: C.ink, color: "#fff", borderRadius: "8px", padding: "10px 14px", cursor: "pointer" }}>{p("saveNote")}</button>
+        </div>
+        <div style={{ display: "flex", flexWrap: "wrap", marginBottom: "12px" }}>
+          {tabBtn("mine", p("myNotes"))}
+          {tabBtn("inbox", p("inbox"), inbox.filter((m) => m.status === "sent").length)}
+          {tabBtn("sent", p("sentItems"))}
+        </div>
+
+        {view === "mine" && (
+          <>
+            {notes.length === 0 && <p style={{ ...small, margin: 0 }}>{p("nothingYet")}</p>}
+            {notes.map((n) => {
+              const due = n.tag === "reminder" && !n.done && n.remind_on && n.remind_on <= today;
+              return (
+                <div key={n.id} style={row}>
+                  <div style={{ fontSize: "14px", whiteSpace: "pre-wrap", textDecoration: n.done ? "line-through" : "none", color: n.done ? C.inkSoft : C.ink }}>{n.body}</div>
+                  <div style={{ display: "flex", gap: "10px", alignItems: "center", marginTop: "6px", flexWrap: "wrap" }}>
+                    <span style={small}>{p(n.tag === "reminder" ? "tagReminder" : n.tag === "task" ? "tagTask" : "tagIdea")}</span>
+                    {n.remind_on && <span style={{ ...small, color: due ? C.red : C.inkSoft, fontWeight: due ? 600 : 400 }}>{due ? p("dueToday") + " · " : ""}{n.remind_on}</span>}
+                    <button onClick={() => onToggleDone(n)} style={{ fontSize: "12px", background: "none", border: `1px solid ${C.line}`, borderRadius: "6px", padding: "3px 9px", cursor: "pointer", color: C.inkSoft }}>{n.done ? "↺" : p("markDone")}</button>
+                    <button onClick={() => onDelete(n)} style={{ fontSize: "12px", background: "none", border: "none", cursor: "pointer", color: C.inkSoft }}>×</button>
+                  </div>
+                </div>
+              );
+            })}
+          </>
+        )}
+
+        {view === "inbox" && (
+          <>
+            {inbox.length === 0 && <p style={{ ...small, margin: 0 }}>{p("nothingYet")}</p>}
+            {inbox.map((m) => (
+              <div key={m.id} style={{ ...row, cursor: m.status === "read" ? "default" : "pointer" }} onClick={() => onOpenMessage(m)}>
+                <div style={{ ...small, fontWeight: m.status === "sent" ? 600 : 400, color: m.status === "sent" ? C.ink : C.inkSoft }}>
+                  {names[m.from_id] || "—"} · {new Date(m.created_at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}
+                </div>
+                <div style={{ fontSize: "14px", whiteSpace: "pre-wrap", marginTop: "4px" }}>{m.body}</div>
+                <div style={{ ...small, marginTop: "4px" }}>
+                  {p(m.tag === "reminder" ? "tagReminder" : m.tag === "task" ? "tagTask" : "tagIdea")}
+                  {m.remind_on ? ` · ${m.remind_on}` : ""}
+                </div>
+              </div>
+            ))}
+          </>
+        )}
+
+        {view === "sent" && (
+          <>
+            {sent.length === 0 && <p style={{ ...small, margin: 0 }}>{p("nothingYet")}</p>}
+            {sent.map((m) => (
+              <div key={m.id} style={row}>
+                <div style={small}>
+                  {p("sendTo")}: {names[m.to_id] || "—"} · {new Date(m.created_at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}
+                </div>
+                <div style={{ fontSize: "14px", whiteSpace: "pre-wrap", marginTop: "4px" }}>{m.body}</div>
+                <div style={{ ...small, marginTop: "4px" }}>{statusLabel[m.status] || "✓"}</div>
+              </div>
+            ))}
+          </>
+        )}
+      </Panel>
+    </div>
+  );
+}
+
 function ProviderApp({ onExit, onGenerateCode, onJumpToGuest, lang, setLang }) {
   const p = tr(P, lang);
   const [session, setSession] = useState(undefined); // undefined = checking, null = signed out
@@ -1624,6 +1767,11 @@ function ProviderApp({ onExit, onGenerateCode, onJumpToGuest, lang, setLang }) {
   const [bills, setBills] = useState([]);
   const [tokens, setTokens] = useState([]);
   const [readings, setReadings] = useState([]);
+  const [notes, setNotes] = useState([]);
+  const [messages, setMessages] = useState([]);
+  const [team, setTeam] = useState([]);
+  const [meId, setMeId] = useState(null);
+  const [composer, setComposer] = useState(null);
   const [dataLoading, setDataLoading] = useState(true);
 
   const [showBranchMenu, setShowBranchMenu] = useState(false);
@@ -1857,8 +2005,36 @@ function ProviderApp({ onExit, onGenerateCode, onJumpToGuest, lang, setLang }) {
     if (tab === "inquiries") { fetchReservations(); setUnseenInquiries(0); }
     if (tab === "accounts" && role === "owner") fetchAccountsData();
     if (tab === "accounts" || tab === "meter") fetchReadings();
+    if (tab === "notes") { fetchNotes(); fetchMessages(); markMessagesReceived(); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab]);
+
+  // Who am I, and who is on the team (names and roles only)
+  useEffect(() => {
+    supabase.auth.getUser().then(({ data }) => setMeId(data.user?.id || null));
+    fetchTeam2();
+    fetchNotes();
+    fetchMessages();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // New messages arrive live. Only messages addressed to me raise an alert.
+  useEffect(() => {
+    if (!meId) return;
+    const ch = supabase
+      .channel("note_messages_live")
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "note_messages" }, (payload) => {
+        const m = payload.new;
+        setMessages((prev) => (prev.some((x) => x.id === m.id) ? prev : [m, ...prev]));
+        if (m.to_id === meId && typeof Notification !== "undefined" && Notification.permission === "granted" && navigator.serviceWorker) {
+          navigator.serviceWorker.ready.then((reg) =>
+            reg.showNotification("New message from the team", { body: m.body.slice(0, 120), icon: "/icon-192.png", tag: "msg-" + m.id })
+          ).catch(() => {});
+        }
+      })
+      .subscribe();
+    return () => { supabase.removeChannel(ch); };
+  }, [meId]);
 
   useEffect(() => {
     if (role === "owner") { fetchAccountsData(); fetchReadings(); }
@@ -2288,6 +2464,66 @@ function ProviderApp({ onExit, onGenerateCode, onJumpToGuest, lang, setLang }) {
     if (bill.receipt_path) supabase.storage.from("bill-receipts").remove([bill.receipt_path]);
   }
 
+  async function fetchTeam2() {
+    const { data } = await supabase.rpc("team_directory");
+    if (data) setTeam(data);
+  }
+
+  async function fetchNotes() {
+    const { data } = await supabase.from("notes").select("*").order("created_at", { ascending: false }).limit(300);
+    if (data) setNotes(data);
+  }
+
+  async function fetchMessages() {
+    const { data } = await supabase.from("note_messages").select("*").order("created_at", { ascending: false }).limit(300);
+    if (data) setMessages(data);
+  }
+
+  async function markMessagesReceived() {
+    await supabase.rpc("mark_messages_received");
+    setMessages((prev) => prev.map((m) => (m.to_id === meId && m.status === "sent" ? { ...m, status: "received" } : m)));
+  }
+
+  async function markMessageRead(m) {
+    if (m.to_id !== meId || m.status === "read") return;
+    await supabase.rpc("mark_message_read", { p_id: m.id });
+    setMessages((prev) => prev.map((x) => (x.id === m.id ? { ...x, status: "read" } : x)));
+  }
+
+  async function saveNoteFields(fields) {
+    const { data, error } = await supabase.from("notes").insert(fields).select().single();
+    if (error) { alert("Couldn't save the note: " + error.message); return false; }
+    setNotes((prev) => [data, ...prev]);
+    return true;
+  }
+
+  async function sendNoteFields(fields) {
+    const { data, error } = await supabase.from("note_messages").insert(fields).select().single();
+    if (error) { alert("Couldn't send the note: " + error.message); return false; }
+    setMessages((prev) => (prev.some((x) => x.id === data.id) ? prev : [data, ...prev]));
+    return true;
+  }
+
+  async function toggleNoteDone(n) {
+    const { data, error } = await supabase.from("notes").update({ done: !n.done }).eq("id", n.id).select().single();
+    if (error) { alert("Couldn't update the note: " + error.message); return; }
+    setNotes((prev) => prev.map((x) => (x.id === n.id ? data : x)));
+  }
+
+  async function deleteNote(n) {
+    if (!window.confirm("Delete this note? This cannot be undone.")) return;
+    const { error } = await supabase.from("notes").delete().eq("id", n.id);
+    if (error) { alert("Couldn't delete the note: " + error.message); return; }
+    setNotes((prev) => prev.filter((x) => x.id !== n.id));
+  }
+
+  async function saveDisplayName(name) {
+    const { error } = await supabase.rpc("set_my_display_name", { p_name: name });
+    if (error) { alert("Couldn't save your name: " + error.message); return false; }
+    await fetchTeam2();
+    return true;
+  }
+
   async function fetchTeam() {
     setTeamLoading(true);
     const { data } = await supabase.from("profiles").select("*").order("email");
@@ -2615,6 +2851,13 @@ function ProviderApp({ onExit, onGenerateCode, onJumpToGuest, lang, setLang }) {
           + (est.low ? 1 : 0) + (est.latest && est.readingOverdue ? 1 : 0);
       })()
     : 0;
+  const notesBadge = (() => {
+    const t = todayStr();
+    const unread = messages.filter((m) => m.to_id === meId && m.status === "sent").length;
+    const dueOwn = notes.filter((n) => !n.done && n.tag === "reminder" && n.remind_on && n.remind_on <= t).length;
+    const dueIn = messages.filter((m) => m.to_id === meId && m.tag === "reminder" && m.remind_on && m.remind_on <= t && m.status !== "read").length;
+    return unread + dueOwn + dueIn;
+  })();
   const NAV = [
     { id: "dashboard", label: p("dashboard"), icon: LayoutGrid },
     { id: "requests", label: p("requests"), icon: Bell, badge: newRequestCount || null },
@@ -2625,6 +2868,7 @@ function ProviderApp({ onExit, onGenerateCode, onJumpToGuest, lang, setLang }) {
     { id: "tags", label: p("tags"), icon: Radio },
     { id: "finance", label: p("finance"), icon: Wallet },
     { id: "meter", label: p("meter"), icon: Zap },
+    { id: "notes", label: p("notes"), icon: Pencil, badge: notesBadge || null },
     ...(role === "owner" ? [{ id: "accounts", label: p("accounts"), icon: ClipboardList, badge: accountAlertCount || null }] : []),
     ...(role === "owner" ? [{ id: "team", label: p("team"), icon: Shield }] : []),
   ];
@@ -2654,9 +2898,7 @@ function ProviderApp({ onExit, onGenerateCode, onJumpToGuest, lang, setLang }) {
           : {})
       }}>
         <div style={{ display: "flex", alignItems: "center", gap: "9px", padding: "0 6px 20px" }}>
-          <div style={{ width: "26px", height: "26px", borderRadius: "7px", background: "rgba(255,255,255,0.1)", display: "flex", alignItems: "center", justifyContent: "center" }}>
-            <Radio size={14} color={C.signal} />
-          </div>
+          <img src="/matondo-logo.svg" alt="" width="26" height="26" style={{ borderRadius: "7px", display: "block" }} />
           <span className="fr" style={{ color: "#fff", fontSize: "16px", fontWeight: 500 }}>Matondo</span>
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
@@ -2703,6 +2945,11 @@ function ProviderApp({ onExit, onGenerateCode, onJumpToGuest, lang, setLang }) {
             </h2>
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+            {typeof Notification !== "undefined" && Notification.permission === "default" && (
+              <button onClick={() => Notification.requestPermission()} style={{ fontSize: "12.5px", border: `1px solid ${C.signal}`, background: C.signalSoft, color: C.ink, borderRadius: "8px", padding: "6px 10px", cursor: "pointer", whiteSpace: "nowrap" }}>
+                Turn on alerts
+              </button>
+            )}
             <LanguageSelect lang={lang} setLang={setLang} label={p("language")} />
             <ConnectionBadge isOnline={isOnline} usingCache={usingCache} syncing={syncing} pendingCount={pendingCount} />
           {syncFailures.length > 0 && (
@@ -2989,11 +3236,6 @@ function ProviderApp({ onExit, onGenerateCode, onJumpToGuest, lang, setLang }) {
 
           {tab === "inquiries" && (
             <div style={{ marginBottom: "16px" }}>
-              {typeof Notification !== "undefined" && Notification.permission === "default" && (
-                <button onClick={() => Notification.requestPermission()} style={{ marginBottom: "10px", fontSize: "12.5px", border: `1px solid ${C.line}`, background: C.paperRaised, color: C.ink, borderRadius: "6px", padding: "6px 11px", cursor: "pointer" }}>
-                  Turn on alerts for new requests
-                </button>
-              )}
               <ReservationRequestsPanel rows={reservations} onStatus={updateReservationStatus} />
             </div>
           )}
@@ -3260,6 +3502,14 @@ function ProviderApp({ onExit, onGenerateCode, onJumpToGuest, lang, setLang }) {
           )}
 
           {tab === "meter" && <MeterReadingsPanel readings={readings} onAdd={addReading} />}
+          {tab === "notes" && (
+            <NotesPanel
+              notes={notes} messages={messages} team={team} meId={meId} p={p}
+              onToggleDone={toggleNoteDone} onDelete={deleteNote} onOpenMessage={markMessageRead}
+              onSaveName={saveDisplayName}
+              onNew={() => setComposer({})}
+            />
+          )}
           {tab === "accounts" && role === "owner" && (
             <AccountsPanel
               bills={bills} tokens={tokens} readings={readings}
@@ -3518,6 +3768,24 @@ function ProviderApp({ onExit, onGenerateCode, onJumpToGuest, lang, setLang }) {
       )}
 
       {/* Create or edit a service */}
+      <button
+        onClick={() => setComposer({})}
+        aria-label={p("newNote")}
+        style={{ position: "fixed", right: "18px", bottom: "18px", zIndex: 8, background: C.ink, color: "#fff", border: "none", borderRadius: "999px", padding: "12px 18px", fontSize: "14px", fontWeight: 500, boxShadow: "0 6px 18px rgba(22,35,59,0.25)", cursor: "pointer" }}
+      >
+        {p("newNote")}
+      </button>
+      {composer && (
+        <NoteComposer
+          team={team.filter((m) => m.id !== meId)} p={p}
+          onClose={() => setComposer(null)}
+          onSave={async (fields, toId) => {
+            const ok = toId ? await sendNoteFields({ to_id: toId, ...fields }) : await saveNoteFields(fields);
+            if (ok) setComposer(null);
+            return ok;
+          }}
+        />
+      )}
       {(showAddService || editingService) && (
         <ServiceModal
           service={editingService}
@@ -5441,6 +5709,10 @@ const P = {
     payment: "Payment", guestAccess: "Guest access", activeToday: "Active bookings today",
     roomsAvailable: "Rooms available", revenueToday: "Revenue today", outstandingToday: "Outstanding today",
     today: "Today", language: "Language", accounts: "Accounts", meter: "Meter readings",
+    notes: "Notes", newNote: "+ Note", myNotes: "My notes", messages: "Messages", inbox: "Inbox", sentItems: "Sent",
+    tagIdea: "Idea", tagTask: "Task", tagReminder: "Reminder", sendTo: "Send to", justMe: "Only me (my note)",
+    saveNote: "Save", sendNote: "Send", remindOn: "Remind me on", yourName: "Your name on the team list",
+    nothingYet: "Nothing here yet.", dueToday: "Due", markDone: "Done", received: "Received", read: "Read",
     new: "New", quoted: "Quoted", confirmed: "Confirmed", completed: "Completed",
     backArrow: "← back", advanceArrow: "advance →", convertBooking: "Convert to booking",
     guestRequests: "Guest requests",
@@ -5458,6 +5730,10 @@ const P = {
     payment: "Malipo", guestAccess: "Ufikiaji wa mgeni", activeToday: "Nafasi zilizo hai leo",
     roomsAvailable: "Vyumba vilivyo wazi", revenueToday: "Mapato ya leo", outstandingToday: "Deni la leo",
     today: "Leo", language: "Lugha", accounts: "Hesabu", meter: "Usomaji wa mita",
+    notes: "Madokezo", newNote: "+ Dokezo", myNotes: "Madokezo yangu", messages: "Ujumbe", inbox: "Zilizoingia", sentItems: "Zilizotumwa",
+    tagIdea: "Wazo", tagTask: "Kazi", tagReminder: "Kikumbusho", sendTo: "Tuma kwa", justMe: "Mimi tu (dokezo langu)",
+    saveNote: "Hifadhi", sendNote: "Tuma", remindOn: "Nikumbushe tarehe", yourName: "Jina lako kwenye orodha ya timu",
+    nothingYet: "Hakuna kitu bado.", dueToday: "Imefika", markDone: "Imekamilika", received: "Imepokelewa", read: "Imesomwa",
     new: "Mpya", quoted: "Imenukuliwa", confirmed: "Imethibitishwa", completed: "Imekamilika",
     backArrow: "← rudi", advanceArrow: "songa mbele →", convertBooking: "Badilisha kuwa nafasi",
     guestRequests: "Maombi ya wageni",
@@ -5505,6 +5781,11 @@ function addDaysISO(dateStr, days) {
 
 function ReservationForm({ t, lang }) {
   const isMobile = useIsMobile();
+  const doneRef = useRef(null);
+  useEffect(() => {
+    if (done && doneRef.current) doneRef.current.scrollIntoView({ behavior: "smooth", block: "center" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [done]);
   const blank = { name: "", phone: "", arriving: "", nights: "1", message: "", website: "" };
   const [f, setF] = useState(blank);
   const [sending, setSending] = useState(false);
@@ -5539,7 +5820,7 @@ function ReservationForm({ t, lang }) {
   if (done) {
     const firstName = f.name.trim().split(" ")[0] || f.name.trim();
     return (
-      <div className="rise" style={{ padding: "8px 0" }}>
+      <div ref={doneRef} className="rise" style={{ padding: "8px 0" }}>
         <div style={{ width: "44px", height: "44px", borderRadius: "50%", background: C.signalSoft, display: "flex", alignItems: "center", justifyContent: "center", marginBottom: "14px" }}>
           <Check size={20} color={C.signalText} />
         </div>
