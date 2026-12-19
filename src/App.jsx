@@ -5782,15 +5782,15 @@ function addDaysISO(dateStr, days) {
 function ReservationForm({ t, lang }) {
   const isMobile = useIsMobile();
   const doneRef = useRef(null);
-  useEffect(() => {
-    if (done && doneRef.current) doneRef.current.scrollIntoView({ behavior: "smooth", block: "center" });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [done]);
   const blank = { name: "", phone: "", arriving: "", nights: "1", message: "", website: "" };
   const [f, setF] = useState(blank);
   const [sending, setSending] = useState(false);
   const [done, setDone] = useState(false);
   const [error, setError] = useState("");
+  useEffect(() => {
+    if (done && doneRef.current) doneRef.current.scrollIntoView({ behavior: "smooth", block: "center" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [done]);
   const set = (k) => (e) => setF((p) => ({ ...p, [k]: e.target.value }));
   const nights = Math.min(Math.max(Number(f.nights) || 1, 1), 60);
   const checkOut = f.arriving ? addDaysISO(f.arriving, nights) : "";
