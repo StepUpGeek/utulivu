@@ -1351,7 +1351,7 @@ const LOW_UNITS_SHARE = 0.3; // warn when units fall to 30% of the last token lo
 // Works out average daily use from consecutive readings and the tokens loaded
 // between them, then how long the remaining units should last.
 function meterEstimate(readings, tokens) {
-  const rs = [...readings].sort((a, b) => a.read_on.localeCompare(b.read_on) || (a.created_at || "").localeCompare(b.created_at || ""));
+  const rs = [...readings].sort((a, b) => a.read_on.localeCompare(b.read_on) || String(a.read_at || "").localeCompare(String(b.read_at || "")));
   if (rs.length === 0) return { latest: null };
   const latest = rs[rs.length - 1];
   let used = 0;
@@ -1386,7 +1386,8 @@ function MeterReadingsPanel({ readings, onAdd }) {
   const [units, setUnits] = useState("");
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
-  const latest = [...readings].sort((a, b) => b.read_on.localeCompare(a.read_on))[0];
+  const byTaken = (a, b) => b.read_on.localeCompare(a.read_on) || String(b.read_at || "").localeCompare(String(a.read_at || ""));
+  const latest = [...readings].sort(byTaken)[0];
   const overdue = !latest || daysBetweenISO(latest.read_on, todayStr()) >= READING_INTERVAL_DAYS;
   const canSave = units !== "" && Number(units) >= 0 && !saving;
 
@@ -1430,9 +1431,9 @@ function MeterReadingsPanel({ readings, onAdd }) {
 
       <Panel title="Recent readings">
         {readings.length === 0 && <p style={{ margin: 0, fontSize: "13.5px", color: C.inkSoft }}>Nothing recorded yet.</p>}
-        {[...readings].sort((a, b) => b.read_on.localeCompare(a.read_on)).slice(0, 12).map((r) => (
+        {[...readings].sort(byTaken).slice(0, 12).map((r) => (
           <div key={r.id} style={{ display: "flex", justifyContent: "space-between", padding: "8px 0", borderBottom: `1px solid ${C.line}`, fontSize: "13.5px" }}>
-            <span>{r.read_on}{r.note ? ` · ${r.note}` : ""}</span>
+            <span>{r.read_on}{r.note ? ` · ${r.note}` : ""}{r.pending ? " · waiting to upload" : ""}{r.flagged ? " · check device clock" : ""}</span>
             <strong>{Number(r.units_remaining)} kWh</strong>
           </div>
         ))}
@@ -1939,6 +1940,10 @@ function ProviderApp({ onExit, onGenerateCode, onJumpToGuest, lang, setLang }) {
         } else if (action.type === "deleteClient") {
           const { error } = await supabase.from("clients").delete().eq("id", action.payload.id);
           if (error) throw error;
+        } else if (action.type === "addReading") {
+          // 23505 = this reading already reached the server on an earlier attempt, so it counts as done.
+          const { error } = await supabase.from("meter_readings").insert(action.payload);
+          if (error && error.code !== "23505") throw error;
         }
         removeFromQueue(action.id);
       } catch (e) {
@@ -2380,14 +2385,25 @@ function ProviderApp({ onExit, onGenerateCode, onJumpToGuest, lang, setLang }) {
   }
 
   async function fetchReadings() {
-    const { data } = await supabase.from("meter_readings").select("*").order("read_on", { ascending: false }).limit(60);
-    if (data) setReadings(data);
+    const { data } = await supabase.from("meter_readings").select("*").order("read_on", { ascending: false }).order("read_at", { ascending: false }).limit(60);
+    // Readings still waiting on this device stay visible until they upload.
+    const waiting = getQueue().filter((a) => a.type === "addReading").map((a) => ({ ...a.payload, pending: true }));
+    if (data) setReadings([...waiting, ...data.filter((r) => !waiting.some((w) => w.id === r.id))]);
   }
 
   async function addReading(fields) {
-    const { data, error } = await supabase.from("meter_readings").insert({ branch_id: branchId, ...fields }).select().single();
-    if (error) { alert("Couldn't save the reading: " + error.message); return false; }
-    setReadings((prev) => [data, ...prev]);
+    const row = { id: newId(), branch_id: branchId, read_at: new Date().toISOString(), ...fields };
+    if (navigator.onLine) {
+      const { data, error } = await supabase.from("meter_readings").insert(row).select().single();
+      if (!error) { setReadings((prev) => [data, ...prev]); return true; }
+      // A real rejection from the server is shown to the person, not queued.
+      if (error.code) { alert("Couldn't save the reading: " + error.message); return false; }
+      // No code means the request never reached the server, so fall through and keep it on the device.
+    }
+    const queued = enqueueAction({ type: "addReading", payload: row });
+    if (!queued) return false; // storage full: the warning has already been shown
+    setReadings((prev) => [{ ...row, pending: true }, ...prev]);
+    alert("Saved on this device. It will upload when the connection returns.");
     return true;
   }
 
