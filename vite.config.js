@@ -25,7 +25,10 @@ export default defineConfig({
       },
       workbox: {
         // Cache the app shell (HTML/CSS/JS) so the app loads with zero internet.
-        globPatterns: ['**/*.{js,css,html,svg,png,ico}'],
+        skipWaiting: true,
+clientsClaim: true,
+cleanupOutdatedCaches: true,
+globPatterns: ['**/*.{js,css,html,svg,png,ico}'],
         runtimeCaching: [
           {
             // Never let the service worker try to cache/serve Supabase API calls —
