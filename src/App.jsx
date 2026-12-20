@@ -1441,7 +1441,7 @@ function MeterReadingsPanel({ readings, onAdd }) {
   );
 }
 
-function AccountsPanel({ bills, tokens, readings, onAddBill, onPayBill, onDeleteBill, onAddToken, onLoadToken, onAddReading, onAttachReceipt, onViewReceipt }) {
+function AccountsPanel({ bills, tokens, readings, ownReminders = [], onAddBill, onPayBill, onDeleteBill, onAddToken, onLoadToken, onAddReading, onAttachReceipt, onViewReceipt }) {
   const today = todayStr();
   const est = meterEstimate(readings, tokens);
   const overdue = bills.filter((b) => b.status === "upcoming" && b.due_date < today);
@@ -1452,6 +1452,7 @@ function AccountsPanel({ bills, tokens, readings, onAddBill, onPayBill, onDelete
     ...(est.low ? [{ text: `Electricity is low: ${est.latest.units_remaining} kWh left. Time to buy a token.`, tone: "red" }] : []),
     ...(est.latest && est.readingOverdue ? [{ text: "A meter reading is overdue.", tone: "amber" }] : []),
     ...(!est.latest ? [{ text: "No meter reading has been recorded yet.", tone: "amber" }] : []),
+    ...ownReminders.map((n) => ({ text: `Reminder: ${n.body}`, tone: "amber" })),
   ];
 
   // Bill form
@@ -3513,6 +3514,7 @@ function ProviderApp({ onExit, onGenerateCode, onJumpToGuest, lang, setLang }) {
           {tab === "accounts" && role === "owner" && (
             <AccountsPanel
               bills={bills} tokens={tokens} readings={readings}
+              ownReminders={notes.filter((n) => !n.done && n.tag === "reminder" && n.remind_on && n.remind_on <= todayStr())}
               onAddBill={addBill} onPayBill={payBill} onDeleteBill={deleteBill}
               onAddToken={addToken} onLoadToken={loadToken} onAddReading={addReading}
               onAttachReceipt={attachReceipt} onViewReceipt={viewReceipt}
@@ -5595,9 +5597,9 @@ const BUSINESS = {
   name: "MATONDO GUEST HOUSE",
   address: "Kakola, Msalala-Kahama",
   mapsUrl: "https://maps.app.goo.gl/6oaT98HdXyJd3vDX9",
-  phone: "+255 714 566 925",
-  phoneDial: "+255714566925",
-  whatsapp: "255714566925",
+  phone: "+255 759 745 343",
+  phoneDial: "+255759745343",
+  whatsapp: "255759745343",
   email: "",
   checkInTime: "",
   checkOutTime: "",
