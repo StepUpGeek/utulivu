@@ -1091,7 +1091,7 @@ function StaffOrderModal({ bookings, rooms, clientName, services, onClose, onSav
 // Records either a payment or a refund against an invoice. Refunds require a
 // short note — there's no automatic proration logic, so the note is the only
 // record of *why* money went back once the number is entered.
-function PaymentModal({ invoice, kind, balance, onClose, onSave }) {
+function PaymentModal({ invoice, kind, balance, onClose, onSave, p = tr(P, "en") }) {
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
@@ -1110,7 +1110,7 @@ function PaymentModal({ invoice, kind, balance, onClose, onSave }) {
     <div style={{ position: "fixed", inset: 0, background: "rgba(22,35,59,0.35)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 20 }}>
       <div className="ws" style={{ background: "#fff", borderRadius: "12px", padding: "24px", width: "min(340px, 92vw)" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px" }}>
-          <h3 className="fr" style={{ margin: 0, fontSize: "19px" }}>{isRefund ? "Issue a refund" : "Record a payment"}</h3>
+          <h3 className="fr" style={{ margin: 0, fontSize: "19px" }}>{isRefund ? p("issueRefund") : p("recordPayment")}</h3>
           <button onClick={onClose} style={{ background: "none", border: "none", cursor: "pointer" }}><X size={18} /></button>
         </div>
 
@@ -1118,22 +1118,22 @@ function PaymentModal({ invoice, kind, balance, onClose, onSave }) {
           {money(balance.paid)} paid of {money(invoice.amount)} · {money(balance.remaining)} remaining
         </p>
 
-        <label style={{ fontSize: "12.5px", color: C.inkSoft }}>Amount</label>
+        <label style={{ fontSize: "12.5px", color: C.inkSoft }}>{p("amount")}</label>
         <input
           type="number"
           min="0"
           value={amount}
           onChange={(e) => setAmount(e.target.value)}
-          placeholder={isRefund ? "Amount to refund" : "Amount received"}
+          placeholder={isRefund ? p("amountToRefund") : p("amountReceived")}
           autoFocus
           style={{ width: "100%", padding: "9px", borderRadius: "7px", border: `1px solid ${C.line}`, margin: "6px 0 14px", fontSize: "14px", boxSizing: "border-box" }}
         />
 
-        <label style={{ fontSize: "12.5px", color: C.inkSoft }}>{isRefund ? "Reason (required)" : "Note (optional)"}</label>
+        <label style={{ fontSize: "12.5px", color: C.inkSoft }}>{isRefund ? p("reasonRequired") : p("noteOptional")}</label>
         <input
           value={note}
           onChange={(e) => setNote(e.target.value)}
-          placeholder={isRefund ? "e.g. early checkout — 2 nights refunded" : "e.g. deposit, cash on arrival"}
+          placeholder={isRefund ? p("refundExample") : p("paymentExample")}
           style={{ width: "100%", padding: "9px", borderRadius: "7px", border: `1px solid ${C.line}`, margin: "6px 0 18px", fontSize: "14px", boxSizing: "border-box" }}
         />
 
@@ -1147,7 +1147,7 @@ function PaymentModal({ invoice, kind, balance, onClose, onSave }) {
             opacity: saving ? 0.7 : 1
           }}
         >
-          <Check size={16} /> {saving ? "Saving…" : isRefund ? "Issue refund" : "Save payment"}
+          <Check size={16} /> {saving ? p("saving") : isRefund ? p("issueRefundBtn") : p("savePayment")}
         </button>
       </div>
     </div>
@@ -1381,7 +1381,7 @@ function meterEstimate(readings, tokens) {
   };
 }
 
-function MeterReadingsPanel({ readings, onAdd }) {
+function MeterReadingsPanel({ readings, onAdd, p = tr(P, "en") }) {
   const [date, setDate] = useState(todayStr());
   const [units, setUnits] = useState("");
   const [note, setNote] = useState("");
@@ -1402,38 +1402,38 @@ function MeterReadingsPanel({ readings, onAdd }) {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "16px", maxWidth: "640px" }}>
-      <Panel title="Meter reading">
+      <Panel title={p("meterReading")}>
         <div style={{ fontSize: "13.5px", marginBottom: "14px", color: overdue ? C.red : C.inkSoft }}>
           {latest
-            ? `Last reading: ${latest.units_remaining} kWh on ${latest.read_on}. ${overdue ? "A new reading is due." : "Next reading due within " + READING_INTERVAL_DAYS + " days."}`
-            : "No readings yet. Please record the first one."}
+            ? `${p("lastReading")}: ${latest.units_remaining} kWh ${p("onDate")} ${latest.read_on}. ${overdue ? p("newReadingDue") : p("nextReadingWithin") + " " + READING_INTERVAL_DAYS + " " + p("days") + "."}`
+            : p("noReadingsYet")}
         </div>
         <form onSubmit={save} noValidate>
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
             <div>
-              <label style={labelStyle}>Date</label>
+              <label style={labelStyle}>{p("date")}</label>
               <input type="date" style={inputStyle} value={date} max={todayStr()} onChange={(e) => setDate(e.target.value)} />
             </div>
             <div>
-              <label style={labelStyle}>Units remaining (kWh) *</label>
-              <input type="number" inputMode="decimal" min="0" step="0.01" style={inputStyle} value={units} onChange={(e) => setUnits(e.target.value)} placeholder="e.g. 84.5" />
+              <label style={labelStyle}>{p("unitsRemaining")}</label>
+              <input type="number" inputMode="decimal" min="0" step="0.01" style={inputStyle} value={units} onChange={(e) => setUnits(e.target.value)} placeholder={p("unitsExample")} />
             </div>
             <div style={{ gridColumn: "1 / -1" }}>
-              <label style={labelStyle}>Note (optional)</label>
-              <input style={inputStyle} value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. after loading new token" />
+              <label style={labelStyle}>{p("noteOptional")}</label>
+              <input style={inputStyle} value={note} onChange={(e) => setNote(e.target.value)} placeholder={p("noteExample")} />
             </div>
           </div>
           <button type="submit" disabled={!canSave} style={{ marginTop: "14px", background: canSave ? C.ink : C.line, color: canSave ? "#fff" : C.inkSoft, border: "none", borderRadius: "8px", padding: "11px 20px", fontSize: "14px", cursor: canSave ? "pointer" : "default" }}>
-            {saving ? "Saving…" : "Save reading"}
+            {saving ? p("saving") : p("saveReading")}
           </button>
         </form>
       </Panel>
 
-      <Panel title="Recent readings">
-        {readings.length === 0 && <p style={{ margin: 0, fontSize: "13.5px", color: C.inkSoft }}>Nothing recorded yet.</p>}
+      <Panel title={p("recentReadings")}>
+        {readings.length === 0 && <p style={{ margin: 0, fontSize: "13.5px", color: C.inkSoft }}>{p("nothingRecorded")}</p>}
         {[...readings].sort(byTaken).slice(0, 12).map((r) => (
           <div key={r.id} style={{ display: "flex", justifyContent: "space-between", padding: "8px 0", borderBottom: `1px solid ${C.line}`, fontSize: "13.5px" }}>
-            <span>{r.read_on}{r.note ? ` · ${r.note}` : ""}{r.pending ? " · waiting to upload" : ""}{r.flagged ? " · check device clock" : ""}</span>
+            <span>{r.read_on}{r.note ? ` · ${r.note}` : ""}{r.pending ? " · " + p("waitingUpload") : ""}{r.flagged ? " · " + p("checkClock") : ""}</span>
             <strong>{Number(r.units_remaining)} kWh</strong>
           </div>
         ))}
@@ -3253,7 +3253,7 @@ function ProviderApp({ onExit, onGenerateCode, onJumpToGuest, lang, setLang }) {
 
           {tab === "inquiries" && (
             <div style={{ marginBottom: "16px" }}>
-              <ReservationRequestsPanel rows={reservations} onStatus={updateReservationStatus} />
+              <ReservationRequestsPanel p={p} rows={reservations} onStatus={updateReservationStatus} />
             </div>
           )}
           {tab === "inquiries" && (
@@ -3518,7 +3518,7 @@ function ProviderApp({ onExit, onGenerateCode, onJumpToGuest, lang, setLang }) {
             </div>
           )}
 
-          {tab === "meter" && <MeterReadingsPanel readings={readings} onAdd={addReading} />}
+          {tab === "meter" && <MeterReadingsPanel p={p} readings={readings} onAdd={addReading} />}
           {tab === "notes" && (
             <NotesPanel
               notes={notes} messages={messages} team={team} meId={meId} p={p}
@@ -3630,6 +3630,7 @@ function ProviderApp({ onExit, onGenerateCode, onJumpToGuest, lang, setLang }) {
       {/* Add booking modal */}
       {showAddBooking && (
         <AddBookingModal
+          p={p}
           clients={bClients}
           services={bServices.filter((s) => !GUEST_REQUEST_CATEGORIES.includes(s.category))}
           rooms={bRooms}
@@ -3717,6 +3718,7 @@ function ProviderApp({ onExit, onGenerateCode, onJumpToGuest, lang, setLang }) {
       {/* Add client modal */}
       {showAddClient && (
         <AddClientModal
+          p={p}
           onClose={() => setShowAddClient(false)}
           onSave={async (newClient) => {
             const id = newId();
@@ -3738,6 +3740,7 @@ function ProviderApp({ onExit, onGenerateCode, onJumpToGuest, lang, setLang }) {
       {/* Edit booking modal (owner only) */}
       {editingBooking && (
         <EditBookingModal
+          p={p}
           booking={editingBooking}
           clients={bClients}
           services={bServices.filter((s) => !GUEST_REQUEST_CATEGORIES.includes(s.category))}
@@ -3777,6 +3780,7 @@ function ProviderApp({ onExit, onGenerateCode, onJumpToGuest, lang, setLang }) {
       {/* Record a payment or refund against an invoice */}
       {paymentModal && (
         <PaymentModal
+          p={p}
           invoice={paymentModal.invoice}
           kind={paymentModal.kind}
           balance={invoiceBalance(paymentModal.invoice, payments)}
@@ -3817,7 +3821,7 @@ function ProviderApp({ onExit, onGenerateCode, onJumpToGuest, lang, setLang }) {
   );
 }
 
-function AddClientModal({ onClose, onSave }) {
+function AddClientModal({ onClose, onSave, p = tr(P, "en") }) {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [idType, setIdType] = useState("");
@@ -3838,27 +3842,27 @@ function AddClientModal({ onClose, onSave }) {
     }}>
       <div className="ws" style={{ background: "#fff", borderRadius: "12px", padding: "24px", width: "min(340px, 92vw)" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px" }}>
-          <h3 className="fr" style={{ margin: 0, fontSize: "19px" }}>New client</h3>
+          <h3 className="fr" style={{ margin: 0, fontSize: "19px" }}>{p("newClient")}</h3>
           <button onClick={onClose} style={{ background: "none", border: "none", cursor: "pointer" }}><X size={18} /></button>
         </div>
 
-        <label style={{ fontSize: "12.5px", color: C.inkSoft }}>Full name</label>
+        <label style={{ fontSize: "12.5px", color: C.inkSoft }}>{p("fullName")}</label>
         <input
           value={name}
           onChange={(e) => setName(e.target.value)}
-          placeholder="e.g. Halima Juma"
+          placeholder={p("nameExample")}
           style={{ width: "100%", padding: "9px", borderRadius: "7px", border: `1px solid ${C.line}`, margin: "6px 0 14px", fontSize: "14px", boxSizing: "border-box" }}
         />
 
-        <label style={{ fontSize: "12.5px", color: C.inkSoft }}>Phone number</label>
+        <label style={{ fontSize: "12.5px", color: C.inkSoft }}>{p("phoneNumber")}</label>
         <input
           value={phone}
           onChange={(e) => setPhone(e.target.value)}
-          placeholder="e.g. +255 7XX XXX XXX"
+          placeholder={p("phoneExample")}
           style={{ width: "100%", padding: "9px", borderRadius: "7px", border: `1px solid ${C.line}`, margin: "6px 0 14px", fontSize: "14px", boxSizing: "border-box" }}
         />
 
-        <label style={{ fontSize: "12.5px", color: C.inkSoft }}>ID type (optional)</label>
+        <label style={{ fontSize: "12.5px", color: C.inkSoft }}>{p("idTypeOptional")}</label>
         <select
           value={idType}
           onChange={(e) => {
@@ -3867,16 +3871,16 @@ function AddClientModal({ onClose, onSave }) {
           }}
           style={{ width: "100%", padding: "9px", borderRadius: "7px", border: `1px solid ${C.line}`, margin: "6px 0 14px", fontSize: "14px", boxSizing: "border-box" }}
         >
-          <option value="">— Not recorded —</option>
+          <option value="">— {p("notRecorded")} —</option>
           {ID_TYPE_OPTIONS.map((t) => <option key={t} value={t}>{t}</option>)}
         </select>
 
-        <label style={{ fontSize: "12.5px", color: C.inkSoft }}>ID number</label>
+        <label style={{ fontSize: "12.5px", color: C.inkSoft }}>{p("idNumber")}</label>
         <input
           ref={idNumberRef}
           value={idNumber}
           onChange={(e) => setIdNumber(e.target.value)}
-          placeholder={idType ? `${idType} number` : "As shown on the ID"}
+          placeholder={idType ? `${idType} number` : p("asShownOnId")}
           style={{ width: "100%", padding: "9px", borderRadius: "7px", border: `1px solid ${C.line}`, margin: "6px 0 18px", fontSize: "14px", boxSizing: "border-box" }}
         />
 
@@ -3890,7 +3894,7 @@ function AddClientModal({ onClose, onSave }) {
             opacity: saving ? 0.7 : 1
           }}
         >
-          <Check size={16} /> {saving ? "Saving…" : "Save client"}
+          <Check size={16} /> {saving ? p("saving") : p("saveClient")}
         </button>
       </div>
     </div>
@@ -3902,7 +3906,7 @@ function AddClientModal({ onClose, onSave }) {
    opens this and the underlying database write are gated to
    the owner role; staff never see this option).
 --------------------------------------------------------- */
-function EditBookingModal({ booking, clients, services, rooms, roomRates, existingBookings, onClose, onSave }) {
+function EditBookingModal({ booking, clients, services, rooms, roomRates, existingBookings, onClose, onSave, p = tr(P, "en") }) {
   const [clientId, setClientId] = useState(booking.clientId);
   const [roomId, setRoomId] = useState(booking.roomId || "");
   const [serviceIds, setServiceIds] = useState(booking.serviceIds);
@@ -3958,16 +3962,16 @@ function EditBookingModal({ booking, clients, services, rooms, roomRates, existi
     }}>
       <div className="ws" style={{ background: "#fff", borderRadius: "12px", padding: "24px", width: "min(380px, 92vw)" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px" }}>
-          <h3 className="fr" style={{ margin: 0, fontSize: "19px" }}>Edit booking</h3>
+          <h3 className="fr" style={{ margin: 0, fontSize: "19px" }}>{p("editBooking")}</h3>
           <button onClick={onClose} style={{ background: "none", border: "none", cursor: "pointer" }}><X size={18} /></button>
         </div>
 
-        <label style={{ fontSize: "12.5px", color: C.inkSoft }}>Client</label>
+        <label style={{ fontSize: "12.5px", color: C.inkSoft }}>{p("client")}</label>
         <select value={clientId} onChange={(e) => setClientId(e.target.value)} style={{ width: "100%", padding: "9px", borderRadius: "7px", border: `1px solid ${C.line}`, margin: "6px 0 14px", fontSize: "14px" }}>
           {clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
         </select>
 
-        <label style={{ fontSize: "12.5px", color: C.inkSoft }}>Stay type</label>
+        <label style={{ fontSize: "12.5px", color: C.inkSoft }}>{p("stayType")}</label>
         <div style={{ display: "flex", gap: "8px", margin: "6px 0 4px" }}>
           {["overnight", "temporary"].map((t) => (
             <button
@@ -3981,30 +3985,30 @@ function EditBookingModal({ booking, clients, services, rooms, roomRates, existi
                 color: bookingType === t ? "#fff" : C.ink,
               }}
             >
-              {t === "overnight" ? "Overnight" : "Temporary stay"}
+              {t === "overnight" ? p("overnight") : p("tempStay")}
             </button>
           ))}
         </div>
         {isTemporary && (
           <p style={{ fontSize: "11.5px", color: C.inkSoft, margin: "0 0 10px" }}>
-            Day-use only — 6am to 6pm, up to 5 hours, flat {money(TEMP_STAY.rate)}. Single and Deluxe rooms only.
+            {p("tempNoticeA")} {money(TEMP_STAY.rate)}{p("tempNoticeB")}
           </p>
         )}
         {convertedNotice && (
           <p style={{ fontSize: "11.5px", color: C.amber, margin: "0 0 10px", fontWeight: 500 }}>
-            Converted to overnight — exceeds the {TEMP_STAY.maxHours}-hr temporary-stay limit.
+            {p("convertedA")} {TEMP_STAY.maxHours}{p("convertedB")}
           </p>
         )}
         {!isTemporary && !convertedNotice && <div style={{ marginBottom: "14px" }} />}
 
-        <label style={{ fontSize: "12.5px", color: C.inkSoft }}>Room</label>
+        <label style={{ fontSize: "12.5px", color: C.inkSoft }}>{p("room")}</label>
         <select value={roomId} onChange={(e) => setRoomId(e.target.value)} style={{ width: "100%", padding: "9px", borderRadius: "7px", border: `1px solid ${C.line}`, margin: "6px 0 6px", fontSize: "14px" }}>
-          <option value="">— Select a room —</option>
+          <option value="">— {p("selectRoom")} —</option>
           {rooms.map((r) => {
             const ineligible = isTemporary && !isRoomEligibleForTemporaryStay(r);
             return (
               <option key={r.id} value={r.id} disabled={ineligible}>
-                {r.roomNumber} — {r.roomType}{ineligible ? " — not available for temporary stay" : ""}
+                {r.roomNumber} — {r.roomType}{ineligible ? " — " + p("notAvailableTemp") : ""}
               </option>
             );
           })}
@@ -4012,40 +4016,40 @@ function EditBookingModal({ booking, clients, services, rooms, roomRates, existi
         {selectedRoom ? (
           <p style={{ fontSize: "12px", color: C.inkSoft, margin: "0 0 14px" }}>
             {isTemporary
-              ? `${selectedRoom.roomType} · Temporary stay · ${money(accommodationTotal)} flat`
+              ? `${selectedRoom.roomType} · ${p("tempStay")} · ${money(accommodationTotal)} ${p("flat")}`
               : `${selectedRoom.roomType} · ${money(rateForRoom(selectedRoom, roomRates))}/night${checkIn && checkOut ? ` × ${nights} nights = ${money(accommodationTotal)}` : ""}`}
           </p>
         ) : (
           <div style={{ marginBottom: "14px" }} />
         )}
 
-        <label style={{ fontSize: "12.5px", color: C.inkSoft }}>Will they need transport?</label>
+        <label style={{ fontSize: "12.5px", color: C.inkSoft }}>{p("transportQ")}</label>
         <div style={{ display: "flex", flexDirection: "column", gap: "6px", margin: "6px 0 14px" }}>
           {services.map((s) => (
             <label key={s.id} style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "13.5px" }}>
               <input type="checkbox" checked={serviceIds.includes(s.id)} onChange={() => toggleService(s.id)} />
-              {s.name} — {money(s.price)}{s.billingUnit === "per_night" ? "/night" : ""}
+              {s.name} — {money(s.price)}{s.billingUnit === "per_night" ? p("perNight") : ""}
             </label>
           ))}
         </div>
 
         <div style={{ display: "flex", gap: "10px", marginBottom: checkIn && checkOut && checkIn === checkOut ? "6px" : "18px" }}>
           <div style={{ flex: 1 }}>
-            <label style={{ fontSize: "12.5px", color: C.inkSoft }}>Check-in</label>
+            <label style={{ fontSize: "12.5px", color: C.inkSoft }}>{p("checkIn")}</label>
             <input type="date" value={checkIn} onChange={(e) => setCheckIn(e.target.value)} style={{ width: "100%", padding: "8px", borderRadius: "7px", border: `1px solid ${C.line}`, marginTop: "6px", boxSizing: "border-box" }} />
           </div>
           <div style={{ flex: 1 }}>
-            <label style={{ fontSize: "12.5px", color: C.inkSoft }}>Check-out</label>
+            <label style={{ fontSize: "12.5px", color: C.inkSoft }}>{p("checkOut")}</label>
             <input type="date" value={checkOut} disabled={isTemporary} onChange={(e) => setCheckOut(e.target.value)} style={{ width: "100%", padding: "8px", borderRadius: "7px", border: `1px solid ${C.line}`, marginTop: "6px", boxSizing: "border-box", background: isTemporary ? C.paper : "#fff" }} />
           </div>
         </div>
         <div style={{ display: "flex", gap: "10px", marginBottom: "14px" }}>
           <div style={{ flex: 1 }}>
-            <label style={{ fontSize: "12.5px", color: C.inkSoft }}>Check-in time{isTemporary ? "" : " (optional)"}</label>
+            <label style={{ fontSize: "12.5px", color: C.inkSoft }}>{p("checkInTime")}{isTemporary ? "" : " (" + p("optional") + ")"}</label>
             <input type="time" value={checkInTime} onChange={(e) => setCheckInTime(e.target.value)} style={{ width: "100%", padding: "8px", borderRadius: "7px", border: `1px solid ${C.line}`, marginTop: "6px", boxSizing: "border-box" }} />
           </div>
           <div style={{ flex: 1 }}>
-            <label style={{ fontSize: "12.5px", color: C.inkSoft }}>Check-out time{isTemporary ? "" : " (optional)"}</label>
+            <label style={{ fontSize: "12.5px", color: C.inkSoft }}>{p("checkOutTime")}{isTemporary ? "" : " (" + p("optional") + ")"}</label>
             <input type="time" value={checkOutTime} onChange={(e) => setCheckOutTime(e.target.value)} style={{ width: "100%", padding: "8px", borderRadius: "7px", border: `1px solid ${C.line}`, marginTop: "6px", boxSizing: "border-box" }} />
           </div>
         </div>
@@ -4056,12 +4060,12 @@ function EditBookingModal({ booking, clients, services, rooms, roomRates, existi
         )}
         {checkIn && checkOut && checkIn === checkOut && (
           <p style={{ fontSize: "11px", color: C.inkSoft, margin: "0 0 12px" }}>
-            Same-day check-in/check-out leaves the room vacant that night, so it won't block another booking.
+            {p("sameDay")}
           </p>
         )}
 
         <p style={{ fontSize: "11.5px", color: C.inkSoft, margin: "0 0 12px" }}>
-          Note: this updates the booking's details only. If the booking already has an invoice, its amount won't change automatically — adjust it in Finance if needed.
+          {p("editNote")}
         </p>
 
         <button
@@ -4074,14 +4078,14 @@ function EditBookingModal({ booking, clients, services, rooms, roomRates, existi
             opacity: saving ? 0.7 : 1
           }}
         >
-          <Check size={16} /> {saving ? "Saving…" : "Save changes"}
+          <Check size={16} /> {saving ? p("saving") : p("saveChanges")}
         </button>
       </div>
     </div>
   );
 }
 
-function AddBookingModal({ clients, services, rooms, roomRates, existingBookings, onClose, onSave, onAddClient, initialClientId }) {
+function AddBookingModal({ clients, services, rooms, roomRates, existingBookings, onClose, onSave, onAddClient, initialClientId, p = tr(P, "en") }) {
   const initialClient = initialClientId ? clients.find((c) => c.id === initialClientId) : null;
   const [clientQuery, setClientQuery] = useState(initialClient ? initialClient.name : "");
   const [phone, setPhone] = useState(initialClient && initialClient.phone !== "—" ? initialClient.phone : "");
@@ -4174,17 +4178,17 @@ function AddBookingModal({ clients, services, rooms, roomRates, existingBookings
     }}>
       <div className="ws" style={{ background: "#fff", borderRadius: "12px", width: "min(380px, 92vw)", maxHeight: "88vh", display: "flex", flexDirection: "column" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "24px 24px 16px" }}>
-          <h3 className="fr" style={{ margin: 0, fontSize: "19px" }}>New booking</h3>
+          <h3 className="fr" style={{ margin: 0, fontSize: "19px" }}>{p("newBooking")}</h3>
           <button onClick={onClose} style={{ background: "none", border: "none", cursor: "pointer" }}><X size={18} /></button>
         </div>
 
         <div style={{ overflowY: "auto", flex: 1, padding: "0 24px" }}>
-        <label style={{ fontSize: "12.5px", color: C.inkSoft }}>Client name</label>
+        <label style={{ fontSize: "12.5px", color: C.inkSoft }}>{p("clientName")}</label>
         <input
           list="client-name-options"
           value={clientQuery}
           onChange={(e) => handleQueryChange(e.target.value)}
-          placeholder="Start typing a name…"
+          placeholder={p("startTyping")}
           autoFocus
           style={{ width: "100%", padding: "9px", borderRadius: "7px", border: `1px solid ${C.line}`, margin: "6px 0 10px", fontSize: "14px", boxSizing: "border-box" }}
         />
@@ -4192,15 +4196,15 @@ function AddBookingModal({ clients, services, rooms, roomRates, existingBookings
           {clients.map((c) => <option key={c.id} value={c.name} />)}
         </datalist>
 
-        <label style={{ fontSize: "12.5px", color: C.inkSoft }}>Phone number</label>
+        <label style={{ fontSize: "12.5px", color: C.inkSoft }}>{p("phoneNumber")}</label>
         <input
           value={phone}
           onChange={(e) => setPhone(e.target.value)}
-          placeholder="e.g. +255 7XX XXX XXX"
+          placeholder={p("phoneExample")}
           style={{ width: "100%", padding: "9px", borderRadius: "7px", border: `1px solid ${C.line}`, margin: "6px 0 4px", fontSize: "14px", boxSizing: "border-box" }}
         />
         <p style={{ fontSize: "12px", color: C.inkSoft, margin: "0 0 10px" }}>
-          {matchedClient ? "Existing client" : clientQuery.trim() ? "New client — will be added" : ""}
+          {matchedClient ? p("existingClient") : clientQuery.trim() ? p("newClientAdded") : ""}
         </p>
 
         {/* Middle-ground ID capture: collapsed by default so a fast walk-in booking
@@ -4215,12 +4219,12 @@ function AddBookingModal({ clients, services, rooms, roomRates, existingBookings
                 onClick={() => setShowIdFields(true)}
                 style={{ fontSize: "12.5px", border: `1px dashed ${C.line}`, background: "none", borderRadius: "6px", padding: "7px 11px", cursor: "pointer", color: C.clayDeep, width: "100%", textAlign: "left" }}
               >
-                + Add ID info (optional)
+                {p("addIdInfo")}
               </button>
             ) : (
               <div style={{ border: `1px solid ${C.line}`, borderRadius: "8px", padding: "12px" }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}>
-                  <span style={{ fontSize: "12.5px", fontWeight: 500, color: C.inkSoft }}>ID info</span>
+                  <span style={{ fontSize: "12.5px", fontWeight: 500, color: C.inkSoft }}>{p("idInfo")}</span>
                   <button type="button" onClick={() => { setShowIdFields(false); setIdType(""); setIdNumber(""); }} style={{ background: "none", border: "none", cursor: "pointer", color: C.inkSoft }}>
                     <X size={14} />
                   </button>
@@ -4233,14 +4237,14 @@ function AddBookingModal({ clients, services, rooms, roomRates, existingBookings
                   }}
                   style={{ width: "100%", padding: "8px", borderRadius: "7px", border: `1px solid ${C.line}`, marginBottom: "8px", fontSize: "13.5px", boxSizing: "border-box" }}
                 >
-                  <option value="">— ID type —</option>
+                  <option value="">— {p("idType")} —</option>
                   {ID_TYPE_OPTIONS.map((t) => <option key={t} value={t}>{t}</option>)}
                 </select>
                 <input
                   ref={idNumberRef}
                   value={idNumber}
                   onChange={(e) => setIdNumber(e.target.value)}
-                  placeholder={idType ? `${idType} number` : "ID number"}
+                  placeholder={idType ? `${idType} number` : p("idNumber")}
                   style={{ width: "100%", padding: "8px", borderRadius: "7px", border: `1px solid ${C.line}`, fontSize: "13.5px", boxSizing: "border-box" }}
                 />
               </div>
@@ -4248,7 +4252,7 @@ function AddBookingModal({ clients, services, rooms, roomRates, existingBookings
           </div>
         )}
 
-        <label style={{ fontSize: "12.5px", color: C.inkSoft }}>Stay type</label>
+        <label style={{ fontSize: "12.5px", color: C.inkSoft }}>{p("stayType")}</label>
         <div style={{ display: "flex", gap: "8px", margin: "6px 0 4px" }}>
           {["overnight", "temporary"].map((t) => (
             <button
@@ -4262,25 +4266,25 @@ function AddBookingModal({ clients, services, rooms, roomRates, existingBookings
                 color: bookingType === t ? "#fff" : C.ink,
               }}
             >
-              {t === "overnight" ? "Overnight" : "Temporary stay"}
+              {t === "overnight" ? p("overnight") : p("tempStay")}
             </button>
           ))}
         </div>
         {isTemporary && (
           <p style={{ fontSize: "11.5px", color: C.inkSoft, margin: "0 0 10px" }}>
-            Day-use only — 6am to 6pm, up to 5 hours, flat {money(TEMP_STAY.rate)}. Single and Deluxe rooms only.
+            {p("tempNoticeA")} {money(TEMP_STAY.rate)}{p("tempNoticeB")}
           </p>
         )}
         {convertedNotice && (
           <p style={{ fontSize: "11.5px", color: C.amber, margin: "0 0 10px", fontWeight: 500 }}>
-            Converted to overnight — exceeds the {TEMP_STAY.maxHours}-hr temporary-stay limit.
+            {p("convertedA")} {TEMP_STAY.maxHours}{p("convertedB")}
           </p>
         )}
         {!isTemporary && !convertedNotice && <div style={{ marginBottom: "14px" }} />}
 
-        <label style={{ fontSize: "12.5px", color: C.inkSoft }}>Room</label>
+        <label style={{ fontSize: "12.5px", color: C.inkSoft }}>{p("room")}</label>
         <select value={roomId} onChange={(e) => setRoomId(e.target.value)} style={{ width: "100%", padding: "9px", borderRadius: "7px", border: `1px solid ${C.line}`, margin: "6px 0 6px", fontSize: "14px" }}>
-          <option value="">— Select a room —</option>
+          <option value="">— {p("selectRoom")} —</option>
           {rooms.map((r) => {
             const dateTaken = !isRoomAvailable(r.id, checkIn || null, checkOut || null, existingBookings, null);
             const ineligible = isTemporary && !isRoomEligibleForTemporaryStay(r);
@@ -4288,7 +4292,7 @@ function AddBookingModal({ clients, services, rooms, roomRates, existingBookings
             return (
               <option key={r.id} value={r.id} disabled={taken}>
                 {r.roomNumber} — {r.roomType} ({isTemporary ? money(TEMP_STAY.rate) : `${money(rateForRoom(r, roomRates))}/night`})
-                {ineligible ? " — not available for temporary stay" : dateTaken ? " (booked those dates)" : ""}
+                {ineligible ? " — " + p("notAvailableTemp") : dateTaken ? " (" + p("bookedThoseDates") + ")" : ""}
               </option>
             );
           })}
@@ -4296,44 +4300,44 @@ function AddBookingModal({ clients, services, rooms, roomRates, existingBookings
         {selectedRoom && (
           <p style={{ fontSize: "12px", color: roomTaken ? C.red : C.inkSoft, margin: "0 0 14px" }}>
             {roomTaken
-              ? "This room is already booked for those dates."
+              ? p("roomBooked")
               : isTemporary
-                ? `${selectedRoom.roomType} · Temporary stay · ${money(accommodationTotal)} flat`
+                ? `${selectedRoom.roomType} · ${p("tempStay")} · ${money(accommodationTotal)} ${p("flat")}`
                 : `${selectedRoom.roomType} · ${money(rateForRoom(selectedRoom, roomRates))}/night${checkIn && checkOut ? ` × ${nights} nights = ${money(accommodationTotal)}` : ""}`}
           </p>
         )}
         {!selectedRoom && <div style={{ marginBottom: "14px" }} />}
 
-        <label style={{ fontSize: "12.5px", color: C.inkSoft }}>Will they need transport?</label>
+        <label style={{ fontSize: "12.5px", color: C.inkSoft }}>{p("transportQ")}</label>
         <div style={{ display: "flex", flexDirection: "column", gap: "6px", margin: "6px 0 14px" }}>
           {services.map((s) => (
             <label key={s.id} style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "13.5px" }}>
               <input type="checkbox" checked={serviceIds.includes(s.id)} onChange={() => toggleService(s.id)} />
-              {s.name} — {money(s.price)}{s.billingUnit === "per_night" ? "/night" : ""}
+              {s.name} — {money(s.price)}{s.billingUnit === "per_night" ? p("perNight") : ""}
             </label>
           ))}
           {services.length === 0 && (
-            <span style={{ fontSize: "12.5px", color: C.inkSoft }}>No transport options set up yet.</span>
+            <span style={{ fontSize: "12.5px", color: C.inkSoft }}>{p("noTransport")}</span>
           )}
         </div>
 
         <div style={{ display: "flex", gap: "10px", marginBottom: checkIn && checkOut && checkIn === checkOut ? "6px" : "18px" }}>
           <div style={{ flex: 1 }}>
-            <label style={{ fontSize: "12.5px", color: C.inkSoft }}>Check-in</label>
+            <label style={{ fontSize: "12.5px", color: C.inkSoft }}>{p("checkIn")}</label>
             <input type="date" value={checkIn} onChange={(e) => setCheckIn(e.target.value)} style={{ width: "100%", padding: "8px", borderRadius: "7px", border: `1px solid ${C.line}`, marginTop: "6px", boxSizing: "border-box" }} />
           </div>
           <div style={{ flex: 1 }}>
-            <label style={{ fontSize: "12.5px", color: C.inkSoft }}>Check-out</label>
+            <label style={{ fontSize: "12.5px", color: C.inkSoft }}>{p("checkOut")}</label>
             <input type="date" value={checkOut} disabled={isTemporary} onChange={(e) => setCheckOut(e.target.value)} style={{ width: "100%", padding: "8px", borderRadius: "7px", border: `1px solid ${C.line}`, marginTop: "6px", boxSizing: "border-box", background: isTemporary ? C.paper : "#fff" }} />
           </div>
         </div>
         <div style={{ display: "flex", gap: "10px", marginBottom: "18px" }}>
           <div style={{ flex: 1 }}>
-            <label style={{ fontSize: "12.5px", color: C.inkSoft }}>Check-in time{isTemporary ? "" : " (optional)"}</label>
+            <label style={{ fontSize: "12.5px", color: C.inkSoft }}>{p("checkInTime")}{isTemporary ? "" : " (" + p("optional") + ")"}</label>
             <input type="time" value={checkInTime} onChange={(e) => setCheckInTime(e.target.value)} style={{ width: "100%", padding: "8px", borderRadius: "7px", border: `1px solid ${C.line}`, marginTop: "6px", boxSizing: "border-box" }} />
           </div>
           <div style={{ flex: 1 }}>
-            <label style={{ fontSize: "12.5px", color: C.inkSoft }}>Check-out time{isTemporary ? "" : " (optional)"}</label>
+            <label style={{ fontSize: "12.5px", color: C.inkSoft }}>{p("checkOutTime")}{isTemporary ? "" : " (" + p("optional") + ")"}</label>
             <input type="time" value={checkOutTime} onChange={(e) => setCheckOutTime(e.target.value)} style={{ width: "100%", padding: "8px", borderRadius: "7px", border: `1px solid ${C.line}`, marginTop: "6px", boxSizing: "border-box" }} />
           </div>
         </div>
@@ -4344,7 +4348,7 @@ function AddBookingModal({ clients, services, rooms, roomRates, existingBookings
         )}
         {checkIn && checkOut && checkIn === checkOut && (
           <p style={{ fontSize: "11px", color: C.inkSoft, margin: "0 0 18px" }}>
-            Same-day check-in/check-out leaves the room vacant that night, so it won't block another booking.
+            {p("sameDay")}
           </p>
         )}
         </div>
@@ -4360,7 +4364,7 @@ function AddBookingModal({ clients, services, rooms, roomRates, existingBookings
             opacity: saving ? 0.7 : 1
           }}
         >
-          <Check size={16} /> {saving ? "Saving…" : "Save booking"}
+          <Check size={16} /> {saving ? p("saving") : p("saveBooking")}
         </button>
         </div>
       </div>
@@ -5644,6 +5648,11 @@ const T = {
       { title: "Reach our team", text: "Reach our team, all from your phone." },
     ],
     reserve: "Book a room", access: "Guest sign-in", signIn: "Sign in",
+    aboutTitle: "Getting here",
+    about: "Matondo Guest House is in Kakola, 400 m from Kakola bus stand, along Bulyanhulu Road. It's about 5 minutes on foot (mostly flat) or 2 minutes by car.",
+    includedTitle: "What's included",
+    included: ["Self-contained rooms", "Wi-Fi", "Hot and cold water", "Fans", "Backup lighting during power cuts", "Parking: motorbikes (up to 10) and 1 car", "24-hour reception and security", "Counter services at reception"],
+    privacy: "We use your name and phone number only to reply to your request. We don't share them with anyone else, and we delete requests after 6 months.",
     getInTouch: "Get in touch", address: "Address", openMaps: "Open in Google Maps →",
     whatsapp: "Message on WhatsApp", call: "Call",
     formTitle: "Tell us your dates", formIntro: "Share your dates and we'll call you to confirm.",
@@ -5662,6 +5671,11 @@ const T = {
       { title: "Fikia timu yetu", text: "Wasiliana na timu yetu, kwa simu yako pekee." },
     ],
     reserve: "Weka nafasi ya chumba", access: "Ingia kama mgeni", signIn: "Ingia",
+    aboutTitle: "Tulipo",
+    about: "Matondo Guest House iko Kakola, mita 400 kutoka kituo cha mabasi cha Kakola, kupitia Barabara ya Bulyanhulu. Ni kama dakika 5 kwa miguu (njia nyingi ni tambarare) au dakika 2 kwa gari.",
+    includedTitle: "Kinachopatikana",
+    included: ["Vyumba vyenye bafu na choo ndani", "Wi-Fi", "Maji ya moto na baridi", "Feni", "Taa za dharura umeme unapokatika", "Maegesho: pikipiki (hadi 10) na gari 1", "Mapokezi na ulinzi saa 24", "Huduma za kaunta mapokezini"],
+    privacy: "Tunatumia jina na namba yako ya simu kujibu ombi lako tu. Hatuzishiriki na mtu mwingine, na tunafuta maombi baada ya miezi 6.",
     getInTouch: "Wasiliana nasi", address: "Anwani", openMaps: "Fungua Ramani za Google →",
     whatsapp: "Tuma ujumbe WhatsApp", call: "Piga simu",
     formTitle: "Tuambie tarehe zako", formIntro: "Tuambie tarehe zako, nasi tutakupigia simu kuthibitisha.",
@@ -5740,6 +5754,86 @@ const P = {
     sent: "Sent", preparing: "Preparing", delivered: "Delivered", handled: "Handled",
     startPreparing: "Start preparing", markDelivered: "Mark delivered", markHandled: "Mark handled",
     awaitingGuest: "Awaiting guest confirmation", receivedByGuest: "Received by guest",
+    newBooking: "New booking",
+    editBooking: "Edit booking",
+    clientName: "Client name",
+    phoneNumber: "Phone number",
+    startTyping: "Start typing a name…",
+    phoneExample: "e.g. +255 7XX XXX XXX",
+    existingClient: "Existing client",
+    newClientAdded: "New client — will be added",
+    addIdInfo: "+ Add ID info (optional)",
+    idInfo: "ID info",
+    idType: "ID type",
+    idNumber: "ID number",
+    stayType: "Stay type",
+    overnight: "Overnight",
+    tempStay: "Temporary stay",
+    tempNoticeA: "Day-use only — 6am to 6pm, up to 5 hours, flat",
+    tempNoticeB: ". Single and Deluxe rooms only.",
+    convertedA: "Converted to overnight — exceeds the",
+    convertedB: "-hr temporary-stay limit.",
+    selectRoom: "Select a room",
+    notAvailableTemp: "not available for temporary stay",
+    bookedThoseDates: "booked those dates",
+    roomBooked: "This room is already booked for those dates.",
+    flat: "flat",
+    transportQ: "Will they need transport?",
+    noTransport: "No transport options set up yet.",
+    perNight: "/night",
+    checkIn: "Check-in",
+    checkOut: "Check-out",
+    checkInTime: "Check-in time",
+    checkOutTime: "Check-out time",
+    optional: "optional",
+    sameDay: "Same-day check-in/check-out leaves the room vacant that night, so it won't block another booking.",
+    editNote: "Note: this updates the booking's details only. If the booking already has an invoice, its amount won't change automatically — adjust it in Finance if needed.",
+    saving: "Saving…",
+    saveBooking: "Save booking",
+    saveChanges: "Save changes",
+    newClient: "New client",
+    fullName: "Full name",
+    idTypeOptional: "ID type (optional)",
+    notRecorded: "Not recorded",
+    nameExample: "e.g. Halima Juma",
+    asShownOnId: "As shown on the ID",
+    saveClient: "Save client",
+    issueRefund: "Issue a refund",
+    recordPayment: "Record a payment",
+    amount: "Amount",
+    amountToRefund: "Amount to refund",
+    amountReceived: "Amount received",
+    reasonRequired: "Reason (required)",
+    noteOptional: "Note (optional)",
+    refundExample: "e.g. early checkout — 2 nights refunded",
+    paymentExample: "e.g. deposit, cash on arrival",
+    issueRefundBtn: "Issue refund",
+    savePayment: "Save payment",
+    meterReading: "Meter reading",
+    date: "Date",
+    unitsRemaining: "Units remaining (kWh) *",
+    unitsExample: "e.g. 84.5",
+    noteExample: "e.g. after loading new token",
+    saveReading: "Save reading",
+    recentReadings: "Recent readings",
+    nothingRecorded: "Nothing recorded yet.",
+    noReadingsYet: "No readings yet. Please record the first one.",
+    lastReading: "Last reading",
+    onDate: "on",
+    newReadingDue: "A new reading is due.",
+    nextReadingWithin: "Next reading due within",
+    days: "days",
+    waitingUpload: "waiting to upload",
+    checkClock: "check device clock",
+    noReservationRequests: "No reservation requests yet. They appear here when someone uses the form on the landing page.",
+    markContacted: "Mark contacted",
+    markConfirmed: "Mark confirmed",
+    closeRequest: "Close",
+    reservationRequests: "Reservation requests",
+    open: "open",
+    receivedOn: "Received",
+    contacted: "contacted",
+    closed: "closed",
   },
   sw: {
     dashboard: "Dashibodi", requests: "Maombi", bookings: "Nafasi", clients: "Wateja", inquiries: "Maswali",
@@ -5761,6 +5855,86 @@ const P = {
     sent: "Imetumwa", preparing: "Inaandaliwa", delivered: "Imewasilishwa", handled: "Imeshughulikiwa",
     startPreparing: "Anza kuandaa", markDelivered: "Thibitisha imewasilishwa", markHandled: "Thibitisha imeshughulikiwa",
     awaitingGuest: "Inasubiri uthibitisho wa mgeni", receivedByGuest: "Imepokelewa na mgeni",
+    newBooking: "Nafasi mpya",
+    editBooking: "Hariri nafasi",
+    clientName: "Jina la mteja",
+    phoneNumber: "Namba ya simu",
+    startTyping: "Anza kuandika jina…",
+    phoneExample: "mf. +255 7XX XXX XXX",
+    existingClient: "Mteja aliyepo",
+    newClientAdded: "Mteja mpya — ataongezwa",
+    addIdInfo: "+ Ongeza taarifa za kitambulisho (si lazima)",
+    idInfo: "Taarifa za kitambulisho",
+    idType: "Aina ya kitambulisho",
+    idNumber: "Namba ya kitambulisho",
+    stayType: "Aina ya ukaaji",
+    overnight: "Usiku mzima",
+    tempStay: "Ukaaji wa muda",
+    tempNoticeA: "Matumizi ya mchana tu — saa 12 asubuhi hadi saa 12 jioni, hadi saa 5, bei moja ya",
+    tempNoticeB: ". Vyumba vya Single na Deluxe pekee.",
+    convertedA: "Imebadilishwa kuwa ya usiku — imezidi kikomo cha",
+    convertedB: " saa kwa ukaaji wa muda.",
+    selectRoom: "Chagua chumba",
+    notAvailableTemp: "haipatikani kwa ukaaji wa muda",
+    bookedThoseDates: "imeshachukuliwa tarehe hizo",
+    roomBooked: "Chumba hiki kimeshachukuliwa tarehe hizo.",
+    flat: "bei moja",
+    transportQ: "Watahitaji usafiri?",
+    noTransport: "Hakuna huduma za usafiri zilizowekwa bado.",
+    perNight: "/usiku",
+    checkIn: "Kuingia",
+    checkOut: "Kutoka",
+    checkInTime: "Saa ya kuingia",
+    checkOutTime: "Saa ya kutoka",
+    optional: "si lazima",
+    sameDay: "Kuingia na kutoka siku hiyohiyo huacha chumba wazi usiku huo, kwa hiyo hakitazuia nafasi nyingine.",
+    editNote: "Kumbuka: hii inabadilisha maelezo ya nafasi pekee. Ikiwa nafasi ina ankara tayari, kiasi chake hakitabadilika chenyewe — irekebishe kwenye Fedha ikihitajika.",
+    saving: "Inahifadhi…",
+    saveBooking: "Hifadhi nafasi",
+    saveChanges: "Hifadhi mabadiliko",
+    newClient: "Mteja mpya",
+    fullName: "Jina kamili",
+    idTypeOptional: "Aina ya kitambulisho (si lazima)",
+    notRecorded: "Haijarekodiwa",
+    nameExample: "mf. Halima Juma",
+    asShownOnId: "Kama inavyoonekana kwenye kitambulisho",
+    saveClient: "Hifadhi mteja",
+    issueRefund: "Toa marejesho",
+    recordPayment: "Rekodi malipo",
+    amount: "Kiasi",
+    amountToRefund: "Kiasi cha kurejesha",
+    amountReceived: "Kiasi kilichopokelewa",
+    reasonRequired: "Sababu (lazima)",
+    noteOptional: "Maelezo (si lazima)",
+    refundExample: "mf. alitoka mapema — usiku 2 zimerejeshwa",
+    paymentExample: "mf. amana, pesa taslimu alipowasili",
+    issueRefundBtn: "Toa marejesho",
+    savePayment: "Hifadhi malipo",
+    meterReading: "Usomaji wa mita",
+    date: "Tarehe",
+    unitsRemaining: "Units zilizobaki (kWh) *",
+    unitsExample: "mf. 84.5",
+    noteExample: "mf. baada ya kuweka token mpya",
+    saveReading: "Hifadhi usomaji",
+    recentReadings: "Usomaji wa hivi karibuni",
+    nothingRecorded: "Hakuna kilichorekodiwa bado.",
+    noReadingsYet: "Hakuna usomaji bado. Tafadhali rekodi wa kwanza.",
+    lastReading: "Usomaji wa mwisho",
+    onDate: "tarehe",
+    newReadingDue: "Usomaji mpya unahitajika.",
+    nextReadingWithin: "Usomaji unaofuata ndani ya",
+    days: "siku",
+    waitingUpload: "inasubiri kupakiwa",
+    checkClock: "angalia saa ya simu",
+    noReservationRequests: "Hakuna maombi ya nafasi bado. Yataonekana hapa mtu anapotumia fomu kwenye ukurasa wa mwanzo.",
+    markContacted: "Weka umewasiliana",
+    markConfirmed: "Weka imethibitishwa",
+    closeRequest: "Funga",
+    reservationRequests: "Maombi ya nafasi",
+    open: "yaliyo wazi",
+    receivedOn: "Imepokelewa",
+    contacted: "amewasiliana",
+    closed: "imefungwa",
   },
 };
 
@@ -5898,23 +6072,24 @@ function ReservationForm({ t, lang }) {
           {sending ? t.sending : t.send}
         </button>
       </div>
+      <p style={{ fontSize: "12px", color: C.inkSoft, lineHeight: 1.6, margin: "14px 0 0" }}>{t.privacy}</p>
     </form>
   );
 }
 
 // Staff inbox for reservation enquiries, shown at the top of the Inquiries tab.
-function ReservationRequestsPanel({ rows, onStatus }) {
+function ReservationRequestsPanel({ rows, onStatus, p = tr(P, "en") }) {
   const open = rows.filter((r) => r.status === "new" || r.status === "contacted");
   return (
-    <Panel title={`Reservation requests${open.length ? ` (${open.length} open)` : ""}`}>
-      {rows.length === 0 && <p style={{ fontSize: "13.5px", color: C.inkSoft, margin: 0 }}>No reservation requests yet. They appear here when someone uses the form on the landing page.</p>}
+    <Panel title={`${p("reservationRequests")}${open.length ? ` (${open.length} ${p("open")})` : ""}`}>
+      {rows.length === 0 && <p style={{ fontSize: "13.5px", color: C.inkSoft, margin: 0 }}>{p("noReservationRequests")}</p>}
       <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
         {rows.map((r) => (
           <div key={r.id} style={{ border: `1px solid ${C.line}`, borderRadius: "9px", padding: "12px", display: "flex", justifyContent: "space-between", gap: "12px", flexWrap: "wrap" }}>
             <div style={{ minWidth: "220px", flex: 1 }}>
               <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
                 <span style={{ fontWeight: 600, fontSize: "13.5px" }}>{r.name}</span>
-                <Pill tone={r.status}>{r.status}</Pill>
+                <Pill tone={r.status}>{p(r.status)}</Pill>
               </div>
               <div style={{ fontSize: "13px", marginTop: "4px" }}>
                 <a href={`tel:${r.phone.replace(/\s/g, "")}`} style={{ color: C.clayDeep }}>{r.phone}</a>
@@ -5923,12 +6098,12 @@ function ReservationRequestsPanel({ rows, onStatus }) {
                 {formatDateRange(r.check_in, r.check_out)}
               </div>
               {r.message && <div style={{ fontSize: "13px", marginTop: "6px", fontStyle: "italic", color: C.inkSoft }}>"{r.message}"</div>}
-              <div style={{ fontSize: "11.5px", color: C.inkSoft, marginTop: "6px" }}>Received {new Date(r.created_at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}</div>
+              <div style={{ fontSize: "11.5px", color: C.inkSoft, marginTop: "6px" }}>{p("receivedOn")} {new Date(r.created_at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}</div>
             </div>
             <div style={{ display: "flex", gap: "6px", alignItems: "flex-start", flexWrap: "wrap" }}>
-              {r.status === "new" && <button onClick={() => onStatus(r.id, "contacted")} style={{ fontSize: "12.5px", border: "none", background: C.signal, color: "#fff", borderRadius: "6px", padding: "6px 11px", cursor: "pointer" }}>Mark contacted</button>}
-              {(r.status === "new" || r.status === "contacted") && <button onClick={() => onStatus(r.id, "confirmed")} style={{ fontSize: "12.5px", border: "none", background: C.ink, color: "#fff", borderRadius: "6px", padding: "6px 11px", cursor: "pointer" }}>Mark confirmed</button>}
-              {(r.status === "new" || r.status === "contacted") && <button onClick={() => onStatus(r.id, "closed")} style={{ fontSize: "12.5px", border: `1px solid ${C.line}`, background: "none", color: C.inkSoft, borderRadius: "6px", padding: "6px 11px", cursor: "pointer" }}>Close</button>}
+              {r.status === "new" && <button onClick={() => onStatus(r.id, "contacted")} style={{ fontSize: "12.5px", border: "none", background: C.signal, color: "#fff", borderRadius: "6px", padding: "6px 11px", cursor: "pointer" }}>{p("markContacted")}</button>}
+              {(r.status === "new" || r.status === "contacted") && <button onClick={() => onStatus(r.id, "confirmed")} style={{ fontSize: "12.5px", border: "none", background: C.ink, color: "#fff", borderRadius: "6px", padding: "6px 11px", cursor: "pointer" }}>{p("markConfirmed")}</button>}
+              {(r.status === "new" || r.status === "contacted") && <button onClick={() => onStatus(r.id, "closed")} style={{ fontSize: "12.5px", border: `1px solid ${C.line}`, background: "none", color: C.inkSoft, borderRadius: "6px", padding: "6px 11px", cursor: "pointer" }}>{p("closeRequest")}</button>}
             </div>
           </div>
         ))}
@@ -6031,6 +6206,22 @@ function Landing({ onGuest, lang, setLang }) {
           <ReservationForm t={t} lang={lang} />
         </section>
         </div></div>
+
+        <section style={sectionStyle}>
+          <h2 className="fr" style={headingStyle}>{t.aboutTitle}</h2>
+          <p style={{ fontSize: "16px", lineHeight: 1.7, color: C.inkSoft, margin: "0 0 18px", maxWidth: "640px" }}>{t.about}</p>
+          <div style={{ background: C.paperRaised, border: `1px solid ${C.line}`, borderRadius: "12px", padding: "20px 22px" }}>
+            <div style={{ fontSize: "11.5px", textTransform: "uppercase", letterSpacing: "0.06em", color: C.inkSoft, marginBottom: "12px" }}>{t.includedTitle}</div>
+            <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: "10px 24px" }}>
+              {t.included.map((item) => (
+                <li key={item} style={{ display: "flex", gap: "10px", fontSize: "14.5px", lineHeight: 1.5 }}>
+                  <Check size={16} color={C.signalText} style={{ flexShrink: 0, marginTop: "3px" }} />
+                  <span>{item}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
 
         <section style={sectionStyle}>
           <h2 className="fr" style={headingStyle}>{t.getInTouch}</h2>
