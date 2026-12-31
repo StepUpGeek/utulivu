@@ -97,6 +97,10 @@ const FONTS = (
       color: var(--ink) !important; border-color: var(--line) !important; background: transparent !important;
     }
     .resv ::placeholder { color: var(--muted) !important; opacity: 1; }
+    .inc-row { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 4px 2px 12px; -webkit-overflow-scrolling: touch; }
+    .inc-row::-webkit-scrollbar { height: 6px; }
+    .inc-row::-webkit-scrollbar-thumb { background: var(--line); border-radius: 6px; }
+    .inc-card { flex: 0 0 min(260px, 78%); scroll-snap-align: start; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; display: flex; gap: 10px; align-items: flex-start; font-size: 14.5px; line-height: 1.5; }
     .sign-short { display: none; }
     @media (max-width: 480px) { .sign-long { display: none; } .sign-short { display: inline; } }
     .expander { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows 0.5s cubic-bezier(0.2, 0.7, 0.2, 1), opacity 0.4s ease; }
@@ -5614,7 +5618,7 @@ function GuestApp({ onExit, initialCode, lang, setLang }) {
    Empty optional fields (email, times) are hidden until filled in.
 --------------------------------------------------------- */
 const BUSINESS = {
-  name: "MATONDO GUEST HOUSE",
+  name: "MATONDO (MTD) GUEST HOUSE",
   address: "Kakola, Msalala-Kahama",
   mapsUrl: "https://maps.app.goo.gl/6oaT98HdXyJd3vDX9",
   phone: "+255 759 745 343",
@@ -5648,7 +5652,7 @@ const T = {
       { title: "Reach our team", text: "Reach our team, all from your phone." },
     ],
     reserve: "Book a room", access: "Guest sign-in", signIn: "Sign in",
-    aboutTitle: "Getting here",
+    walk: "400 m from Kakola bus stand · 5 min on foot (mostly flat) · 2 min by car",
     about: "Matondo Guest House is in Kakola, 400 m from Kakola bus stand, along Bulyanhulu Road. It's about 5 minutes on foot (mostly flat) or 2 minutes by car.",
     includedTitle: "What's included",
     included: ["Self-contained rooms", "Wi-Fi", "Hot and cold water", "Fans", "Backup lighting during power cuts", "Parking: motorbikes (up to 10) and 1 car", "24-hour reception and security", "Counter services at reception"],
@@ -5671,7 +5675,7 @@ const T = {
       { title: "Fikia timu yetu", text: "Wasiliana na timu yetu, kwa simu yako pekee." },
     ],
     reserve: "Weka nafasi ya chumba", access: "Ingia kama mgeni", signIn: "Ingia",
-    aboutTitle: "Tulipo",
+    walk: "mita 400 kutoka kituo cha mabasi Kakola · dakika 5 kwa miguu (tambarare) · dakika 2 kwa gari",
     about: "Matondo Guest House iko Kakola, mita 400 kutoka kituo cha mabasi cha Kakola, kupitia Barabara ya Bulyanhulu. Ni kama dakika 5 kwa miguu (njia nyingi ni tambarare) au dakika 2 kwa gari.",
     includedTitle: "Kinachopatikana",
     included: ["Vyumba vyenye bafu na choo ndani", "Wi-Fi", "Maji ya moto na baridi", "Feni", "Taa za dharura umeme unapokatika", "Maegesho: pikipiki (hadi 10) na gari 1", "Mapokezi na ulinzi saa 24", "Huduma za kaunta mapokezini"],
@@ -6208,18 +6212,14 @@ function Landing({ onGuest, lang, setLang }) {
         </div></div>
 
         <section style={sectionStyle}>
-          <h2 className="fr" style={headingStyle}>{t.aboutTitle}</h2>
-          <p style={{ fontSize: "16px", lineHeight: 1.7, color: C.inkSoft, margin: "0 0 18px", maxWidth: "640px" }}>{t.about}</p>
-          <div style={{ background: C.paperRaised, border: `1px solid ${C.line}`, borderRadius: "12px", padding: "20px 22px" }}>
-            <div style={{ fontSize: "11.5px", textTransform: "uppercase", letterSpacing: "0.06em", color: C.inkSoft, marginBottom: "12px" }}>{t.includedTitle}</div>
-            <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: "10px 24px" }}>
-              {t.included.map((item) => (
-                <li key={item} style={{ display: "flex", gap: "10px", fontSize: "14.5px", lineHeight: 1.5 }}>
-                  <Check size={16} color={C.signalText} style={{ flexShrink: 0, marginTop: "3px" }} />
-                  <span>{item}</span>
-                </li>
-              ))}
-            </ul>
+          <h2 className="fr" style={headingStyle}>{t.includedTitle}</h2>
+          <div className="inc-row">
+            {t.included.map((item) => (
+              <div key={item} className="inc-card">
+                <Check size={16} color={C.signalText} style={{ flexShrink: 0, marginTop: "3px" }} />
+                <span>{item}</span>
+              </div>
+            ))}
           </div>
         </section>
 
@@ -6234,6 +6234,7 @@ function Landing({ onGuest, lang, setLang }) {
                   <span style={{ fontSize: "11.5px", textTransform: "uppercase", letterSpacing: "0.06em", color: C.inkSoft }}>{t.address}</span>
                 </div>
                 <div className="fr" style={{ fontSize: "19px", fontWeight: 500, lineHeight: 1.35 }}>{BUSINESS.address}</div>
+              <div style={{ fontSize: "13px", color: C.inkSoft, lineHeight: 1.5 }}>{t.walk}</div>
                 {BUSINESS.checkInTime && <div style={{ fontSize: "13px", color: C.inkSoft }}>{BUSINESS.checkInTime}</div>}
                 {BUSINESS.checkOutTime && <div style={{ fontSize: "13px", color: C.inkSoft }}>{BUSINESS.checkOutTime}</div>}
                 <span style={{ fontSize: "13.5px", color: C.clayDeep, marginTop: "4px" }}>{t.openMaps} →</span>
